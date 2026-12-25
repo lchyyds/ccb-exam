@@ -36,10 +36,10 @@ export function LoginView({
     <div className="min-h-dvh flex flex-col items-center justify-center px-6 py-12">
       <div className="w-full max-w-[340px] animate-enter">
         <div className="mb-10 text-center">
-          <div className="hero-card w-14 h-14 flex items-center justify-center mx-auto mb-5 !rounded-2xl">
+          <div className="hero-banner w-14 h-14 flex items-center justify-center mx-auto mb-5 !rounded-2xl">
             <BookOpenCheck size={26} strokeWidth={2} />
           </div>
-          <h1 className="text-[28px] font-semibold tracking-[-0.025em]">渠运备考</h1>
+          <h1 className="type-page-title">渠运备考</h1>
           <p className="mt-2 text-[14px]" style={{ color: 'var(--muted)' }}>
             建行专业技术职务等级考试 · 云端学习空间
           </p>
@@ -88,7 +88,7 @@ export function LoginView({
           </div>
 
           {error && (
-            <p className="text-[13px] px-3 py-2 editorial-callout-bad" style={{ color: 'var(--bad)' }}>
+            <p className="pitfall-rule text-[13.5px] py-1" style={{ color: 'var(--bad)' }}>
               {error}
             </p>
           )}

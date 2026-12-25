@@ -292,18 +292,18 @@ export function QuizPlayer({
               {config.title} · 已同步至云端
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-2.5 soft-panel py-4 px-3">
+          <div className="grid grid-cols-3 gap-2.5 py-5 hairline-y">
             <div>
-              <div className="text-[22px] font-bold tabular-nums" style={{ color: 'var(--ok)' }}>{acc}%</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--muted)' }}>正确率</div>
+              <div className="text-[26px] font-bold tabular-nums" style={{ color: 'var(--ok)' }}>{acc}%</div>
+              <div className="type-meta mt-0.5" style={{ color: 'var(--muted)' }}>正确率</div>
             </div>
             <div>
-              <div className="text-[22px] font-bold tabular-nums" style={{ color: 'var(--flame)' }}>{maxCombo}</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--muted)' }}>最高连对</div>
+              <div className="text-[26px] font-bold tabular-nums" style={{ color: 'var(--flame)' }}>{maxCombo}</div>
+              <div className="type-meta mt-0.5" style={{ color: 'var(--muted)' }}>最高连对</div>
             </div>
             <div>
-              <div className="text-[22px] font-bold tabular-nums" style={{ color: 'var(--violet)' }}>+{sessionXp}</div>
-              <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--muted)' }}>获得经验</div>
+              <div className="text-[26px] font-bold tabular-nums" style={{ color: 'var(--violet)' }}>+{sessionXp}</div>
+              <div className="type-meta mt-0.5" style={{ color: 'var(--muted)' }}>获得经验</div>
             </div>
           </div>
           <div className="space-y-2.5">
@@ -340,14 +340,14 @@ export function QuizPlayer({
             <span className="truncate max-w-[130px] sm:max-w-[240px]">{config.title}</span>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {combo >= 2 && config.mode === 'practice' && (
               <span
                 key={combo}
-                className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[12px] font-bold tabular-nums animate-combo"
-                style={{ background: 'var(--warn-soft)', color: 'var(--flame)' }}
+                className="inline-flex items-center gap-0.5 text-[13px] font-bold tabular-nums animate-combo"
+                style={{ color: 'var(--flame)' }}
               >
-                <Flame size={12.5} fill="currentColor" /> {combo}连对
+                <Flame size={13.5} fill="currentColor" /> {combo}连对
               </span>
             )}
             {config.mode === 'exam' && !examSubmitted && (
@@ -428,34 +428,38 @@ export function QuizPlayer({
         )}
 
         <div key={q.id} className={`animate-enter ${shake ? 'animate-shake' : ''}`}>
-          {/* Crisp tag line */}
-          <div className="flex items-center flex-wrap gap-2 text-[12px] mb-3">
+          {/* 极简题型文字行（无矩形胶囊贴纸） */}
+          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 type-meta mb-3.5">
             <span
-              className="font-bold px-2 py-0.5 rounded-full"
-              style={{
-                background: q.type === 'multi' ? 'var(--warn-soft)' : 'var(--accent-soft)',
-                color: q.type === 'multi' ? 'var(--warn)' : 'var(--accent)',
-              }}
+              className="font-bold"
+              style={{ color: q.type === 'multi' ? 'var(--warn)' : 'var(--accent)' }}
             >
               {typeLabel(q.type)}
             </span>
             {section && (
-              <span className="truncate max-w-[190px]" style={{ color: 'var(--muted)' }}>
-                {shortSectionTitle(section.title)}
-              </span>
+              <>
+                <span style={{ color: 'var(--line-strong)' }}>·</span>
+                <span className="truncate max-w-[200px]" style={{ color: 'var(--muted)' }}>
+                  {shortSectionTitle(section.title)}
+                </span>
+              </>
             )}
+            <span style={{ color: 'var(--line-strong)' }}>·</span>
             <span className="tabular-nums" style={{ color: 'var(--muted)' }}>p.{q.page}</span>
             {prog?.inWrongbook && (
-              <span className="font-semibold" style={{ color: 'var(--bad)' }}>· 错题</span>
+              <>
+                <span style={{ color: 'var(--line-strong)' }}>·</span>
+                <span className="font-semibold" style={{ color: 'var(--bad)' }}>错题</span>
+              </>
             )}
           </div>
 
-          {/* Stem with highlighted numbers & key rules */}
-          <h2 className="text-[17.5px] sm:text-[19.5px] leading-[1.6] font-semibold tracking-[-0.015em] mb-6">
+          {/* 舒适大字题干 */}
+          <h2 className="type-stem mb-6">
             {highlightText(q.stem)}
           </h2>
 
-          {/* Clean tappable option rows */}
+          {/* 开放式选项行（细线分隔，零叠层矩形卡片） */}
           {q.type === 'essay' ? (
             <div>
               {!isRevealed ? (
@@ -463,46 +467,40 @@ export function QuizPlayer({
                   查看教材参考要点
                 </button>
               ) : (
-                <div className="editorial-callout space-y-2 read-body whitespace-pre-line animate-enter">
-                  <div className="text-[13px] font-bold" style={{ color: 'var(--accent)' }}>教材参考要点</div>
+                <div className="quote-rule space-y-2 read-body whitespace-pre-line animate-enter">
+                  <div className="type-meta font-bold" style={{ color: 'var(--accent)' }}>教材参考要点</div>
                   <div style={{ color: 'var(--ink-secondary)' }}>{highlightText(q.answer)}</div>
                 </div>
               )}
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y hairline-y" style={{ borderColor: 'var(--line)' }}>
               {q.options.map((opt) => {
                 const selected = q.type === 'multi'
                   ? (isRevealed ? userAns.includes(opt.key) : multiDraft.includes(opt.key))
                   : userAns === opt.key
                 const isRightKey = q.answer.includes(opt.key)
 
-                let rowBg = 'var(--surface)'
+                let rowBg = 'transparent'
                 let badgeBg = 'var(--surface-subtle)'
                 let badgeColor = 'var(--ink-secondary)'
                 let textColor = 'var(--ink)'
-                let shadow = '0 1px 8px -3px rgba(24,24,27,0.06)'
                 if (isRevealed) {
                   if (isRightKey) {
                     rowBg = 'var(--ok-soft)'
                     badgeBg = '#16a34a'
                     badgeColor = '#ffffff'
-                    shadow = 'none'
                   } else if (selected && !isRightKey) {
                     rowBg = 'var(--bad-soft)'
                     badgeBg = '#dc2626'
                     badgeColor = '#ffffff'
-                    shadow = 'none'
                   } else {
-                    rowBg = 'transparent'
                     textColor = 'var(--muted)'
-                    shadow = 'none'
                   }
                 } else if (selected) {
                   rowBg = 'var(--accent-soft)'
                   badgeBg = 'var(--accent)'
                   badgeColor = 'var(--accent-ink)'
-                  shadow = 'none'
                 }
 
                 return (
@@ -510,11 +508,16 @@ export function QuizPlayer({
                     key={opt.key}
                     type="button"
                     onClick={() => handleSelectOption(opt.key)}
-                    className="w-full text-left px-4 py-3.5 rounded-2xl flex items-start gap-3 transition cursor-pointer active:scale-[0.99]"
-                    style={{ background: rowBg, boxShadow: shadow }}
+                    className="w-full text-left -mx-3 px-3 py-4 flex items-start gap-3.5 transition cursor-pointer active:opacity-80"
+                    style={{
+                      width: 'calc(100% + 24px)',
+                      background: rowBg,
+                      borderRadius: rowBg === 'transparent' ? 0 : '12px',
+                      borderColor: 'var(--line)',
+                    }}
                   >
                     <span
-                      className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[13px] font-bold mt-0.5 tabular-nums transition"
+                      className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[13px] font-bold mt-[1px] tabular-nums transition"
                       style={{ background: badgeBg, color: badgeColor }}
                     >
                       {isRevealed && isRightKey ? (
@@ -545,28 +548,21 @@ export function QuizPlayer({
             </button>
           )}
 
-          {/* Crisp, scannable instant explanation + in-place points drawer trigger */}
+          {/* 开放式即时解析（无填充矩形框套文字） */}
           {isRevealed && q.type !== 'essay' && (showExplainAfterAnswer || examSubmitted || !isRightAnswer) && (
-            <section className="mt-7 pt-5 hairline-t space-y-5 animate-enter">
-              {/* Punchy verdict row */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className="text-[17px] font-bold"
-                    style={{ color: isRightAnswer ? 'var(--ok)' : 'var(--bad)' }}
-                  >
-                    {isRightAnswer ? (combo >= 3 ? `太稳了！${combo} 连对` : '回答正确！') : userAns ? '这题答错了' : '未作答'}
-                  </span>
-                  <span
-                    className="text-[12.5px] font-bold px-2.5 py-0.5 rounded-full tabular-nums"
-                    style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
-                  >
-                    答案 {formatAnswer(q, q.answer)}
-                  </span>
-                </div>
+            <section className="mt-7 pt-2 space-y-5 animate-enter">
+              <div className="flex items-baseline flex-wrap gap-x-3 gap-y-1">
+                <span
+                  className="text-[18px] sm:text-[19px] font-bold"
+                  style={{ color: isRightAnswer ? 'var(--ok)' : 'var(--bad)' }}
+                >
+                  {isRightAnswer ? (combo >= 3 ? `太稳了！${combo} 连对` : '回答正确') : userAns ? '这题答错了' : '未作答'}
+                </span>
+                <span className="text-[14.5px] font-bold tabular-nums" style={{ color: 'var(--ok)' }}>
+                  正确答案：{formatAnswer(q, q.answer)}
+                </span>
               </div>
 
-              {/* Short readable takeaway with highlighted numbers */}
               {(q.explanation || q.note) && (
                 <p className="read-body" style={{ color: 'var(--ink)' }}>
                   {highlightText(q.explanation || '')}
@@ -574,17 +570,16 @@ export function QuizPlayer({
                 </p>
               )}
 
-              {/* Option-by-option concise breakdown */}
               {analysisEntries.length > 0 && (
-                <div className="space-y-2.5">
-                  <div className="text-[12px] font-bold tracking-wide" style={{ color: 'var(--muted)' }}>
+                <div className="space-y-2.5 pt-1">
+                  <div className="type-meta font-bold" style={{ color: 'var(--muted)' }}>
                     逐项辨析
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {analysisEntries.map((entry) => (
-                      <div key={entry.key} className="flex items-start gap-2.5 text-[13.5px] leading-[1.6]">
+                      <div key={entry.key} className="flex items-start gap-2.5 read-body">
                         <span
-                          className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold mt-[2px]"
+                          className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold mt-[0.28em]"
                           style={{
                             background: entry.isRight ? 'var(--ok-soft)' : 'var(--bad-soft)',
                             color: entry.isRight ? 'var(--ok)' : 'var(--bad)',
@@ -601,26 +596,25 @@ export function QuizPlayer({
                 </div>
               )}
 
-              {/* Matched textbook quote — opens IN-PLACE drawer so quiz progress is NEVER lost! */}
               {matchedPoint && (
-                <div className="editorial-callout space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-bold" style={{ color: 'var(--accent)' }}>
+                <div className="quote-rule space-y-2 mt-2">
+                  <div className="flex items-center justify-between gap-2 type-meta">
+                    <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: 'var(--accent)' }}>
                       <BookOpen size={13.5} />
                       {matchedPoint.title}
                     </span>
-                    <span className="text-[11.5px] tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
+                    <span className="tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
                       教材 p.{matchedPoint.page || q.page}
                     </span>
                   </div>
-                  <p className="text-[13.5px] leading-[1.68]" style={{ color: 'var(--ink-secondary)' }}>
+                  <p className="read-body" style={{ color: 'var(--ink-secondary)' }}>
                     {highlightText(matchedPoint.quote)}
                   </p>
                   {section && (
                     <button
                       type="button"
                       onClick={() => setPointsDrawerSec(section)}
-                      className="inline-flex items-center gap-1 text-[13px] font-semibold pt-0.5 cursor-pointer hover:opacity-75"
+                      className="inline-flex items-center gap-1 text-[13.5px] font-semibold pt-0.5 cursor-pointer hover:opacity-75"
                       style={{ color: 'var(--accent)' }}
                     >
                       速览「{shortSectionTitle(section.title)}」全部重点（不离题）
@@ -744,18 +738,23 @@ export function QuizPlayer({
               </div>
             </div>
 
-            {/* Scrollable highlighted bite-sized content */}
-            <div className="overflow-y-auto overflow-x-hidden px-5 py-4 space-y-5 flex-1">
+            {/* 开放式重点抽屉内容（零嵌套灰盒子，细线清单 + 荧光笔高亮） */}
+            <div className="overflow-y-auto overflow-x-hidden px-5 sm:px-6 py-5 space-y-6 flex-1">
               {pointsDrawerSec.numbers.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: 'var(--warn)' }}>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 type-meta font-bold pb-1.5" style={{ color: 'var(--warn)' }}>
                     <Hash size={13.5} /> 关键数字与期限
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="divide-y hairline-y" style={{ borderColor: 'var(--line)' }}>
                     {pointsDrawerSec.numbers.map((num, i) => (
-                      <div key={i} className="soft-panel min-w-0 px-3 py-2.5 text-[13px]">
-                        <div style={{ color: 'var(--muted)' }} className="text-[11.5px] break-words [overflow-wrap:anywhere]">{num.item}</div>
-                        <div className="font-bold tabular-nums mt-0.5 break-words [overflow-wrap:anywhere]" style={{ color: 'var(--warn)' }}>{num.value}</div>
+                      <div key={i} className="py-2.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-5 read-body">
+                        <span className="min-w-0 break-words" style={{ color: 'var(--ink-secondary)' }}>{num.item}</span>
+                        <span
+                          className="font-bold tabular-nums sm:text-right break-words [overflow-wrap:anywhere] sm:max-w-[54%]"
+                          style={{ color: 'var(--warn)' }}
+                        >
+                          {num.value}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -764,12 +763,15 @@ export function QuizPlayer({
 
               {pointsDrawerSec.keyPoints.map((kp, i) => (
                 <div key={i} className="space-y-2">
-                  <h4 className="text-[14.5px] font-bold">{kp.title}</h4>
-                  <ul className="space-y-1.5 text-[13.5px] leading-[1.68]" style={{ color: 'var(--ink-secondary)' }}>
+                  <h4 className="text-[15px] font-bold">{kp.title}</h4>
+                  <ul className="space-y-2 read-body" style={{ color: 'var(--ink-secondary)' }}>
                     {kp.points.flatMap((pt) => splitBiteBullets(pt)).map((line, j) => (
-                      <li key={j} className="flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full shrink-0 mt-[9px]" style={{ background: 'var(--accent)', opacity: 0.6 }} />
-                        <span>{highlightText(line)}</span>
+                      <li key={j} className="pl-3.5 relative">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full absolute left-0 top-[0.68em]"
+                          style={{ background: 'var(--accent)', opacity: 0.55 }}
+                        />
+                        {highlightText(line)}
                       </li>
                     ))}
                   </ul>
@@ -777,13 +779,13 @@ export function QuizPlayer({
               ))}
 
               {pointsDrawerSec.pitfalls.length > 0 && (
-                <div className="editorial-callout-bad space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[12px] font-bold" style={{ color: 'var(--bad)' }}>
-                    <AlertTriangle size={13} /> 易错避坑
+                <div className="pitfall-rule space-y-2">
+                  <div className="flex items-center gap-1.5 type-meta font-bold" style={{ color: 'var(--bad)' }}>
+                    <AlertTriangle size={13.5} /> 易错避坑
                   </div>
-                  <ul className="space-y-1 text-[13px] leading-relaxed" style={{ color: 'var(--ink)' }}>
+                  <ul className="space-y-1.5 read-body" style={{ color: 'var(--ink-secondary)' }}>
                     {pointsDrawerSec.pitfalls.map((p, i) => (
-                      <li key={i}>• {highlightText(p)}</li>
+                      <li key={i}>{highlightText(p)}</li>
                     ))}
                   </ul>
                 </div>

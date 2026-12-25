@@ -100,8 +100,8 @@ export function PracticePage({
     <div className="space-y-6 animate-enter">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-[-0.025em]">章节刷题</h1>
-          <p className="text-[13.5px] mt-1 tabular-nums" style={{ color: 'var(--muted)' }}>
+          <h1 className="type-page-title">章节刷题</h1>
+          <p className="type-meta mt-1 tabular-nums" style={{ color: 'var(--muted)' }}>
             共 3 篇 9 章 38 节 · 当前筛选 {filteredTotal} 题
           </p>
         </div>
@@ -133,15 +133,15 @@ export function PracticePage({
         <button
           type="button"
           onClick={onResumeQuiz}
-          className="w-full tile-soft px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+          className="w-full py-4 hairline-b flex items-center justify-between gap-3 text-left cursor-pointer hover:opacity-80 transition"
         >
           <div className="min-w-0">
-            <div className="text-[12px] font-bold" style={{ color: 'var(--accent)' }}>继续上次刷题</div>
-            <div className="text-[14.5px] font-semibold truncate mt-0.5">
+            <div className="type-meta font-bold" style={{ color: 'var(--accent)' }}>继续上次刷题</div>
+            <div className="text-[15px] font-semibold truncate mt-0.5">
               {savedQuiz.title} · 第 {savedQuiz.idx + 1}/{savedQuiz.questionIds.length} 题
             </div>
           </div>
-          <span className="btn-primary h-9 px-4 text-[13px] inline-flex items-center gap-1 shrink-0">
+          <span className="text-[14px] font-semibold inline-flex items-center gap-1 shrink-0" style={{ color: 'var(--accent)' }}>
             <Play size={13} fill="currentColor" /> 继续
           </span>
         </button>
@@ -151,7 +151,7 @@ export function PracticePage({
         <button
           type="button"
           onClick={startGlobalFilter}
-          className="w-full soft-panel px-4 py-3.5 flex items-center justify-between text-[14px] font-medium cursor-pointer hover:opacity-85 transition"
+          className="w-full py-3.5 hairline-b flex items-center justify-between text-[14.5px] font-medium cursor-pointer hover:opacity-80 transition"
         >
           <span>直接开始当前筛选全部题目（{filteredTotal} 题）</span>
           <Play size={15} style={{ color: 'var(--accent)' }} fill="currentColor" />

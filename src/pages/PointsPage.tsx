@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Hash,
   Layers,
   List,
   Play,
   RotateCcw,
-  Sparkles,
   Star,
   Zap,
 } from 'lucide-react'
@@ -58,18 +55,17 @@ export function PointsPage({
   const [browseFilter, setBrowseFilter] = useState<'all' | 'core' | 'todo'>('all')
   const [openSec, setOpenSec] = useState<string | null>(initialSectionId || book.sections[0]?.id || null)
 
-  // Swipe deck state
   const [deck, setDeck] = useState<BiteCard[]>([])
   const [cardIdx, setCardIdx] = useState(0)
   const [rememberedIds, setRememberedIds] = useState<Record<string, boolean>>(() => loadRememberedCards(book.id))
-
-  useEffect(() => {
-    setRememberedIds(loadRememberedCards(book.id))
-  }, [book.id])
   const [dir, setDir] = useState<'next' | 'prev'>('next')
   const [xpPop, setXpPop] = useState<number | null>(null)
   const [revealVal, setRevealVal] = useState(false)
   const touchStartX = useRef<number | null>(null)
+
+  useEffect(() => {
+    setRememberedIds(loadRememberedCards(book.id))
+  }, [book.id])
 
   useEffect(() => {
     if (initialSectionId) {
@@ -99,7 +95,6 @@ export function PointsPage({
       const pg = `p.${s.startPage}-${s.endPage}`
       const isCore = s.importance === 3
 
-      // Key points -> short bite-sized cards (max 2 concise bullets per card!)
       s.keyPoints.forEach((kp, gi) => {
         kp.points.forEach((pt, pi) => {
           out.push({
@@ -117,7 +112,6 @@ export function PointsPage({
         })
       })
 
-      // Top key numbers as punchy guess-value cards
       s.numbers.slice(0, 6).forEach((num, ni) => {
         out.push({
           id: `${s.id}-num-${ni}`,
@@ -134,7 +128,6 @@ export function PointsPage({
         })
       })
 
-      // Pitfalls
       s.pitfalls.slice(0, 4).forEach((pf, fi) => {
         out.push({
           id: `${s.id}-pf-${fi}`,
@@ -144,7 +137,7 @@ export function PointsPage({
           pageRange: pg,
           kind: 'pitfall',
           tag: '易错避坑',
-          title: `${sTitle} · 容易踩坑`,
+          title: `${sTitle} · 容易混淆`,
           bullets: splitBiteBullets(pf),
           isCore,
         })
@@ -184,7 +177,6 @@ export function PointsPage({
       triggerXp(5)
       setCardIdx((i) => (i < deck.length - 1 ? i + 1 : i))
     } else {
-      // 没记住：轻轻放回后面第 4 张再出现一遍！
       if (soundOn) playFlip()
       setDeck((prev) => {
         if (cardIdx >= prev.length - 1) return prev
@@ -215,81 +207,71 @@ export function PointsPage({
   const masteredCount = book.sections.filter((s) => sectionProgress[`${book.id}::${s.id}`]?.mastered).length
 
   return (
-    <div className="space-y-5 animate-enter">
-      {/* Top header + view switcher */}
-      <div className="flex items-center justify-between gap-3">
+    <div className="space-y-6 animate-enter">
+      {/* 顶部标题与简洁文字切换 */}
+      <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-[24px] sm:text-[26px] font-bold tracking-[-0.025em]">
-            {view === 'swipe' ? '卡片快刷' : '重点目录'}
-          </h1>
-          <p className="text-[12.5px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
+          <h1 className="type-page-title">{view === 'swipe' ? '重点快刷' : '重点目录'}</h1>
+          <p className="type-meta mt-1 tabular-nums" style={{ color: 'var(--muted)' }}>
             {view === 'swipe'
-              ? `一次只看一条重点 · 滑动或点按钮快速过`
+              ? '一条一条轻松过 · 手机左右滑切卡'
               : `核心必考 ${coreCount} 节 · 已掌握 ${masteredCount}/${book.sections.length} 节`}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-full shrink-0" style={{ background: 'var(--surface-subtle)' }}>
+        <div className="flex items-center gap-4 shrink-0">
           <button
             type="button"
             onClick={() => setView('swipe')}
-            className="h-8 px-3 rounded-full text-[12.5px] font-semibold flex items-center gap-1 cursor-pointer transition"
-            style={{
-              background: view === 'swipe' ? 'var(--surface)' : 'transparent',
-              color: view === 'swipe' ? 'var(--accent)' : 'var(--muted)',
-              boxShadow: view === 'swipe' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
-            }}
+            aria-selected={view === 'swipe'}
+            className="u-tab inline-flex items-center gap-1"
           >
-            <Layers size={13.5} /> 快刷
+            <Layers size={14} /> 快刷
           </button>
           <button
             type="button"
             onClick={() => setView('browse')}
-            className="h-8 px-3 rounded-full text-[12.5px] font-semibold flex items-center gap-1 cursor-pointer transition"
-            style={{
-              background: view === 'browse' ? 'var(--surface)' : 'transparent',
-              color: view === 'browse' ? 'var(--accent)' : 'var(--muted)',
-              boxShadow: view === 'browse' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
-            }}
+            aria-selected={view === 'browse'}
+            className="u-tab inline-flex items-center gap-1"
           >
-            <List size={13.5} /> 目录
+            <List size={14} /> 目录
           </button>
         </div>
       </div>
 
       {view === 'swipe' ? (
-        <div className="space-y-4">
-          {/* Scope selector + progress */}
-          <div className="flex items-center justify-between gap-3">
+        <div className="space-y-5 max-w-[680px] mx-auto">
+          {/* 下划线范围选择 + 已记进度 */}
+          <div className="flex items-center justify-between gap-4">
             <select
               value={scope}
               onChange={(e) => setScope(e.target.value)}
-              className="clean-input h-9 px-3 text-[13px] font-medium max-w-[66%] cursor-pointer"
+              className="clean-input text-[14px] font-medium max-w-[66%] cursor-pointer"
             >
               <option value="core">核心必考 16 节（推荐）</option>
-              <option value="all">全书 38 节全部卡片</option>
+              <option value="all">全书 38 节全部要点</option>
               {book.sections.map((s) => (
                 <option key={s.id} value={s.id}>{shortSectionTitle(s.title)}</option>
               ))}
             </select>
 
-            <span className="text-[12.5px] font-semibold tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
+            <span className="type-meta font-semibold tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
               已记 {doneCount}/{totalCards}
             </span>
           </div>
 
-          {/* Slim glowing progress track */}
-          <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-subtle)' }}>
+          {/* 极细进度线 */}
+          <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--surface-subtle)' }}>
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${totalCards > 0 ? Math.round(((cardIdx + 1) / totalCards) * 100) : 0}%`,
-                background: 'linear-gradient(90deg, var(--accent), #4f86f7)',
+                background: 'var(--accent)',
               }}
             />
           </div>
 
-          {/* Swipeable short-video-style study card */}
+          {/* 开放式书页阅读舞台（直接铺在纸面上，零矩形大白框套文字） */}
           {card && (
             <div
               className="relative"
@@ -304,31 +286,36 @@ export function PointsPage({
             >
               {xpPop !== null && (
                 <span
-                  className="pointer-events-none absolute -top-2 right-6 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-bold animate-xp"
-                  style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
+                  className="pointer-events-none absolute top-0 right-2 z-20 inline-flex items-center gap-1 text-[14px] font-bold animate-xp"
+                  style={{ color: 'var(--ok)' }}
                 >
-                  <Zap size={13} fill="currentColor" /> +{xpPop} XP
+                  <Zap size={14} fill="currentColor" /> +{xpPop} XP
                 </span>
               )}
 
               <article
                 key={`${card.id}-${cardIdx}`}
-                className={`tile-soft p-6 sm:p-8 min-h-[340px] sm:min-h-[380px] flex flex-col justify-between gap-6 select-none ${
+                className={`py-7 sm:py-10 min-h-[310px] sm:min-h-[350px] flex flex-col justify-between gap-8 hairline-y select-none ${
                   dir === 'next' ? 'animate-card-next' : 'animate-card-prev'
                 }`}
               >
-                {/* Card top tag & counter */}
-                <div className="flex items-center justify-between gap-2">
+                {/* 极简文字标签行（无彩色胶囊框） */}
+                <div className="flex items-center justify-between gap-3 type-meta">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-bold shrink-0"
+                      className="w-2 h-2 rounded-full shrink-0"
                       style={{
                         background:
                           card.kind === 'pitfall'
-                            ? 'var(--bad-soft)'
+                            ? 'var(--bad)'
                             : card.kind === 'number'
-                              ? 'var(--warn-soft)'
-                              : 'var(--accent-soft)',
+                              ? 'var(--warn)'
+                              : 'var(--accent)',
+                      }}
+                    />
+                    <span
+                      className="font-bold shrink-0"
+                      style={{
                         color:
                           card.kind === 'pitfall'
                             ? 'var(--bad)'
@@ -337,68 +324,67 @@ export function PointsPage({
                               : 'var(--accent)',
                       }}
                     >
-                      {card.kind === 'pitfall' ? (
-                        <AlertTriangle size={12} />
-                      ) : card.kind === 'number' ? (
-                        <Hash size={12} />
-                      ) : (
-                        <Sparkles size={12} />
-                      )}
                       {card.tag}
                     </span>
-                    <span className="text-[12.5px] truncate" style={{ color: 'var(--muted)' }}>
+                    <span style={{ color: 'var(--line-strong)' }}>·</span>
+                    <span className="truncate" style={{ color: 'var(--muted)' }}>
                       {card.sectionTitle}
                     </span>
                   </div>
-                  <span className="text-[12px] tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
+                  <span className="tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
                     {cardIdx + 1} / {deck.length}
                   </span>
                 </div>
 
-                {/* Punchy centered bite-sized content */}
-                <div className="space-y-4 my-auto">
-                  <h2 className="text-[20px] sm:text-[23px] font-bold tracking-[-0.02em] leading-[1.35]">
-                    {card.title}
-                  </h2>
+                {/* 大字舒展正文 */}
+                <div className="space-y-5 my-auto">
+                  <h2 className="type-card-title">{card.title}</h2>
 
                   {card.kind === 'number' && card.value ? (
-                    <div className="space-y-3 pt-1">
+                    <div className="space-y-4 pt-1">
                       <button
                         type="button"
                         onClick={() => { setRevealVal(true); if (soundOn) playFlip() }}
-                        className="w-full py-5 px-4 rounded-2xl text-center transition cursor-pointer"
-                        style={{
-                          background: revealVal ? 'var(--warn-soft)' : 'var(--surface-subtle)',
-                          color: revealVal ? 'var(--warn)' : 'var(--muted)',
-                        }}
+                        className="text-left cursor-pointer group focus:outline-none"
                       >
-                        <div className={revealVal ? 'text-[22px] sm:text-[25px] font-bold tabular-nums' : 'text-[15px] font-medium'}>
-                          {revealVal ? card.value : '点一下揭晓关键数字'}
-                        </div>
+                        {revealVal ? (
+                          <div
+                            className="text-[24px] sm:text-[30px] font-bold tabular-nums leading-snug break-words"
+                            style={{ color: 'var(--warn)' }}
+                          >
+                            {card.value}
+                          </div>
+                        ) : (
+                          <div
+                            className="inline-block text-[18px] sm:text-[20px] font-medium pb-1 border-b-2 border-dashed transition group-hover:opacity-75"
+                            style={{ color: 'var(--muted)', borderColor: 'var(--warn)' }}
+                          >
+                            轻点这里，揭晓关键数字
+                          </div>
+                        )}
                       </button>
                       {revealVal && card.bullets.length > 0 && (
-                        <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                        <p className="read-body" style={{ color: 'var(--ink-secondary)' }}>
                           {highlightText(card.bullets.join(' · '))}
                         </p>
                       )}
                     </div>
                   ) : (
-                    <ul className="space-y-2.5 text-[16px] sm:text-[17px] leading-[1.68]" style={{ color: 'var(--ink-secondary)' }}>
+                    <ul
+                      className={`space-y-3 type-card-body ${card.kind === 'pitfall' ? 'pitfall-rule' : ''}`}
+                      style={{ color: 'var(--ink-secondary)' }}
+                    >
                       {card.bullets.map((b, i) => (
-                        <li key={i} className="flex items-start gap-2.5">
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0 mt-[11px]"
-                            style={{ background: card.kind === 'pitfall' ? 'var(--bad)' : 'var(--accent)' }}
-                          />
-                          <span>{highlightText(b)}</span>
+                        <li key={i} className="leading-[1.82]">
+                          {highlightText(b)}
                         </li>
                       ))}
                     </ul>
                   )}
                 </div>
 
-                {/* Card footer: subtle source + test yourself */}
-                <div className="flex items-center justify-between gap-2 pt-3 hairline-t text-[12px]" style={{ color: 'var(--muted)' }}>
+                {/* 页脚来源与直达刷题 */}
+                <div className="flex items-center justify-between gap-2 type-meta" style={{ color: 'var(--muted)' }}>
                   <span className="truncate">{card.chapterTitle} · {card.pageRange}</span>
                   <button
                     type="button"
@@ -411,20 +397,20 @@ export function PointsPage({
                 </div>
               </article>
 
-              {/* Big joyful thumb controls */}
-              <div className="grid grid-cols-3 gap-2.5 mt-4">
+              {/* 拇指友好操作栏 */}
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mt-6">
                 <button
                   type="button"
                   disabled={cardIdx === 0}
                   onClick={goPrev}
-                  className="btn-subtle h-12 text-[13.5px] flex items-center justify-center gap-1 disabled:opacity-35"
+                  className="btn-subtle h-12 text-[14px] flex items-center justify-center gap-1 disabled:opacity-35"
                 >
-                  <ChevronLeft size={17} /> 上一张
+                  <ChevronLeft size={17} /> 上一条
                 </button>
                 <button
                   type="button"
                   onClick={() => goNext(false)}
-                  className="h-12 rounded-full font-semibold text-[13.5px] flex items-center justify-center gap-1 cursor-pointer active:scale-[0.97] transition"
+                  className="h-12 rounded-full font-semibold text-[14px] flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] transition"
                   style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}
                 >
                   <RotateCcw size={15} /> 再看一遍
@@ -432,19 +418,19 @@ export function PointsPage({
                 <button
                   type="button"
                   onClick={() => goNext(true)}
-                  className="btn-ok h-12 text-[14px] flex items-center justify-center gap-1"
+                  className="btn-ok h-12 text-[14.5px] flex items-center justify-center gap-1.5"
                 >
                   <Check size={17} strokeWidth={2.5} /> 记住了
                 </button>
               </div>
-              <p className="text-center text-[11.5px] mt-2.5" style={{ color: 'var(--muted)' }}>
-                手机支持左右滑动切卡 · “再看一遍”会稍后重现
+              <p className="text-center type-meta mt-3" style={{ color: 'var(--muted)' }}>
+                “再看一遍”会放回后面稍后重现
               </p>
             </div>
           )}
         </div>
       ) : (
-        /* Classic browse directory with auto-highlighted bite bullets */
+        /* 开放式重点目录（纸面排版 + 细线分隔） */
         <div className="space-y-6">
           <div className="flex items-center gap-6 hairline-b">
             {[
@@ -464,10 +450,10 @@ export function PointsPage({
             ))}
           </div>
 
-          <div className="space-y-8">
+          <div className="space-y-9">
             {book.parts.map((part) => (
-              <div key={part.name} className="space-y-5">
-                <h2 className="text-[12px] font-semibold tracking-wider" style={{ color: 'var(--muted)' }}>
+              <div key={part.name} className="space-y-6">
+                <h2 className="type-meta font-bold tracking-wider" style={{ color: 'var(--muted)' }}>
                   {part.name}
                 </h2>
                 {part.chapters.map((ch) => {
@@ -477,7 +463,7 @@ export function PointsPage({
                   if (!secs.length) return null
                   return (
                     <div key={ch.name} className="space-y-1">
-                      <div className="text-[15.5px] font-bold pb-1">{ch.name}</div>
+                      <div className="type-section-title pb-1.5">{ch.name}</div>
                       <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
                         {secs.map((s) => {
                           const isOpen = openSec === s.id
@@ -487,21 +473,21 @@ export function PointsPage({
                               <button
                                 type="button"
                                 onClick={() => setOpenSec(isOpen ? null : s.id)}
-                                className="w-full py-3.5 flex items-start justify-between gap-3 text-left cursor-pointer"
+                                className="w-full py-4 flex items-start justify-between gap-3 text-left cursor-pointer"
                               >
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center flex-wrap gap-x-2">
-                                    <span className="text-[14.5px] font-semibold">{s.title}</span>
+                                    <span className="text-[15.5px] font-semibold">{s.title}</span>
                                     <span
-                                      className="inline-flex items-center gap-0.5 text-[11.5px] font-medium"
+                                      className="inline-flex items-center gap-0.5 type-meta font-medium"
                                       style={{ color: s.importance === 3 ? 'var(--warn)' : 'var(--muted)' }}
                                     >
-                                      {s.importance === 3 && <Star size={11} fill="currentColor" />}
+                                      {s.importance === 3 && <Star size={11.5} fill="currentColor" />}
                                       {importanceLabel(s.importance)}
                                     </span>
-                                    {mastered && <span className="text-[11.5px] font-medium" style={{ color: 'var(--ok)' }}>· 已掌握</span>}
+                                    {mastered && <span className="type-meta font-medium" style={{ color: 'var(--ok)' }}>· 已掌握</span>}
                                   </div>
-                                  <p className="text-[12.5px] mt-0.5 line-clamp-1" style={{ color: 'var(--muted)' }}>
+                                  <p className="type-meta mt-0.5 line-clamp-1" style={{ color: 'var(--muted)' }}>
                                     p.{s.startPage}-{s.endPage} · {s.questionCount}题 · {s.summary}
                                   </p>
                                 </div>
@@ -509,19 +495,19 @@ export function PointsPage({
                               </button>
 
                               {isOpen && (
-                                <div className="pb-6 pt-1 space-y-5 animate-enter">
-                                  <div className="flex items-center flex-wrap gap-2">
+                                <div className="pb-7 pt-1 space-y-6 animate-enter max-w-[720px]">
+                                  <div className="flex items-center flex-wrap gap-2.5">
                                     <button
                                       type="button"
                                       onClick={() => { setScope(s.id); setView('swipe') }}
-                                      className="btn-primary h-9 px-4 text-[13px] flex items-center gap-1.5"
+                                      className="btn-primary h-9 px-4 text-[13.5px] inline-flex items-center gap-1.5"
                                     >
-                                      <Sparkles size={14} /> 卡片快刷本节
+                                      <Layers size={14} /> 逐条快刷
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => onToggleMastered(s.id, !mastered)}
-                                      className="btn-subtle h-9 px-4 text-[13px] flex items-center gap-1.5"
+                                      className="btn-subtle h-9 px-4 text-[13.5px] inline-flex items-center gap-1.5"
                                       style={mastered ? { background: 'var(--ok-soft)', color: 'var(--ok)' } : undefined}
                                     >
                                       <CheckCircle2 size={14} /> {mastered ? '已掌握' : '标为已掌握'}
@@ -529,24 +515,27 @@ export function PointsPage({
                                     <button
                                       type="button"
                                       onClick={() => onPracticeSection(s.id, shortSectionTitle(s.title))}
-                                      className="btn-subtle h-9 px-4 text-[13px] flex items-center gap-1.5"
+                                      className="btn-subtle h-9 px-4 text-[13.5px] inline-flex items-center gap-1.5"
                                     >
                                       <Play size={13} fill="currentColor" /> 刷 {s.questionCount} 题
                                     </button>
                                   </div>
 
-                                  <div className="space-y-4">
+                                  <div className="space-y-5">
                                     {s.keyPoints.map((kp, idx) => (
                                       <div key={idx} className="space-y-2">
                                         <div className="flex items-baseline gap-2">
-                                          <h3 className="text-[14.5px] font-bold">{kp.title}</h3>
-                                          {kp.level === 3 && <span className="text-[11px] font-semibold" style={{ color: 'var(--warn)' }}>必考</span>}
+                                          <h3 className="text-[15.5px] font-bold">{kp.title}</h3>
+                                          {kp.level === 3 && <span className="text-[12px] font-semibold" style={{ color: 'var(--warn)' }}>必考</span>}
                                         </div>
-                                        <ul className="space-y-1.5 text-[14px] leading-[1.7]" style={{ color: 'var(--ink-secondary)' }}>
+                                        <ul className="space-y-2 read-body" style={{ color: 'var(--ink-secondary)' }}>
                                           {kp.points.flatMap((pt) => splitBiteBullets(pt)).map((line, j) => (
-                                            <li key={j} className="flex items-start gap-2">
-                                              <span className="w-1.5 h-1.5 rounded-full shrink-0 mt-[10px]" style={{ background: 'var(--accent)', opacity: 0.6 }} />
-                                              <span>{highlightText(line)}</span>
+                                            <li key={j} className="pl-3.5 relative">
+                                              <span
+                                                className="w-1.5 h-1.5 rounded-full absolute left-0 top-[0.68em]"
+                                                style={{ background: 'var(--accent)', opacity: 0.55 }}
+                                              />
+                                              {highlightText(line)}
                                             </li>
                                           ))}
                                         </ul>
@@ -555,21 +544,26 @@ export function PointsPage({
                                   </div>
 
                                   {s.numbers.length > 0 && (
-                                    <div className="divide-y hairline-t hairline-b" style={{ borderColor: 'var(--line)' }}>
+                                    <div className="divide-y hairline-y" style={{ borderColor: 'var(--line)' }}>
                                       {s.numbers.map((num, idx) => (
-                                        <div key={idx} className="py-2.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 text-[13.5px]">
-                                          <span style={{ color: 'var(--ink-secondary)' }}>{num.item}</span>
-                                          <span className="font-bold tabular-nums sm:text-right break-words sm:max-w-[54%]" style={{ color: 'var(--warn)' }}>{num.value}</span>
+                                        <div key={idx} className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 sm:gap-6 read-body">
+                                          <span className="min-w-0 break-words" style={{ color: 'var(--ink-secondary)' }}>{num.item}</span>
+                                          <span
+                                            className="font-bold tabular-nums sm:text-right break-words [overflow-wrap:anywhere] sm:max-w-[56%]"
+                                            style={{ color: 'var(--warn)' }}
+                                          >
+                                            {num.value}
+                                          </span>
                                         </div>
                                       ))}
                                     </div>
                                   )}
 
                                   {s.pitfalls.length > 0 && (
-                                    <div className="editorial-callout-bad space-y-1.5">
-                                      <div className="text-[12px] font-bold" style={{ color: 'var(--bad)' }}>易错避坑</div>
-                                      <ul className="space-y-1 text-[13.5px] leading-relaxed" style={{ color: 'var(--ink)' }}>
-                                        {s.pitfalls.map((p, idx) => <li key={idx}>• {highlightText(p)}</li>)}
+                                    <div className="pitfall-rule space-y-2">
+                                      <div className="type-meta font-bold" style={{ color: 'var(--bad)' }}>易错避坑</div>
+                                      <ul className="space-y-1.5 read-body" style={{ color: 'var(--ink-secondary)' }}>
+                                        {s.pitfalls.map((p, idx) => <li key={idx}>{highlightText(p)}</li>)}
                                       </ul>
                                     </div>
                                   )}

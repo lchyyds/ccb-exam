@@ -94,13 +94,13 @@ export function MemoryPage({
   return (
     <div className="space-y-6 animate-enter">
       <div>
-        <h1 className="text-[28px] font-semibold tracking-[-0.025em]">速记中心</h1>
-        <p className="text-[13.5px] mt-1" style={{ color: 'var(--muted)' }}>
+        <h1 className="type-page-title">速记中心</h1>
+        <p className="type-meta mt-1" style={{ color: 'var(--muted)' }}>
           考前冲刺：遮挡背数字、易错避坑、高频预测与全书搜索
         </p>
       </div>
 
-      {/* Clean 4-col underline tabs */}
+      {/* 极简四列下划线页签 */}
       <div className="grid grid-cols-4 hairline-b">
         {[
           { k: 'numbers' as const, label: '数字' },
@@ -121,11 +121,11 @@ export function MemoryPage({
       </div>
 
       {tab !== 'search' && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-4">
           <select
             value={chapterFilter}
             onChange={(e) => setChapterFilter(e.target.value)}
-            className="clean-input h-9 px-3 text-[13px] max-w-[66%] cursor-pointer"
+            className="clean-input text-[14px] font-medium max-w-[65%] cursor-pointer"
           >
             <option value="all">全部章节</option>
             {allChapters.map((c) => (
@@ -137,7 +137,7 @@ export function MemoryPage({
             <button
               type="button"
               onClick={() => { setHideValues((v) => !v); setRevealedKeys({}) }}
-              className="btn-subtle h-9 px-3.5 text-[13px] flex items-center gap-1.5 shrink-0"
+              className="btn-subtle h-9 px-3.5 text-[13px] inline-flex items-center gap-1.5 shrink-0"
             >
               {hideValues ? <Eye size={14} /> : <EyeOff size={14} />}
               {hideValues ? '显示全部' : '遮挡背诵'}
@@ -156,57 +156,67 @@ export function MemoryPage({
                 onClick={() => {
                   if (hideValues) setRevealedKeys((prev) => ({ ...prev, [n.key]: !prev[n.key] }))
                 }}
-                className={`py-3.5 space-y-1 ${hideValues ? 'cursor-pointer select-none' : ''}`}
+                className={`py-4 space-y-1 ${hideValues ? 'cursor-pointer select-none' : ''}`}
                 style={{ borderColor: 'var(--line)' }}
               >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-1.5 sm:gap-4">
-                  <span className="text-[14.5px] font-medium flex-1 min-w-0 break-words">{n.item}</span>
-                  <span
-                    className="text-[13.5px] font-semibold tabular-nums px-2.5 py-0.5 rounded-lg self-start sm:self-auto sm:max-w-[52%] sm:text-right break-words transition"
-                    style={{
-                      background: masked ? 'var(--surface-subtle)' : 'var(--accent-soft)',
-                      color: masked ? 'var(--muted)' : 'var(--accent)',
-                    }}
-                  >
-                    {masked ? '点击查看' : n.value}
-                  </span>
+                <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 sm:gap-6">
+                  <span className="read-body font-medium flex-1 min-w-0 break-words">{n.item}</span>
+                  {masked ? (
+                    <span
+                      className="text-[14px] font-medium self-start sm:self-auto pb-0.5 border-b border-dashed shrink-0"
+                      style={{ color: 'var(--muted)', borderColor: 'var(--warn)' }}
+                    >
+                      轻点查看
+                    </span>
+                  ) : (
+                    <span
+                      className="read-body font-bold tabular-nums self-start sm:self-auto sm:max-w-[52%] sm:text-right break-words [overflow-wrap:anywhere]"
+                      style={{ color: 'var(--warn)' }}
+                    >
+                      {n.value}
+                    </span>
+                  )}
                 </div>
-                <div className="text-[12px]" style={{ color: 'var(--muted)' }}>
+                <div className="type-meta" style={{ color: 'var(--muted)' }}>
                   {n.sectionTitle}{n.note ? ` · ${n.note}` : ''}
                 </div>
               </div>
             )
           })}
           {allNumbers.length === 0 && (
-            <p className="py-10 text-center text-[13.5px]" style={{ color: 'var(--muted)' }}>本章节暂无数字速记条目</p>
+            <p className="py-12 text-center read-body" style={{ color: 'var(--muted)' }}>本章节暂无数字速记条目</p>
           )}
         </div>
       )}
 
       {tab === 'pitfalls' && (
-        <div className="space-y-3">
+        <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
           {allPitfalls.map((p) => (
-            <div key={p.key} className="editorial-callout-bad space-y-1">
-              <div className="text-[12px] font-bold" style={{ color: 'var(--bad)' }}>{p.sectionTitle}</div>
-              <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink)' }}>{highlightText(p.text)}</p>
+            <div key={p.key} className="py-4" style={{ borderColor: 'var(--line)' }}>
+              <div className="pitfall-rule space-y-1">
+                <div className="type-meta font-semibold" style={{ color: 'var(--bad)' }}>{p.sectionTitle}</div>
+                <p className="read-body" style={{ color: 'var(--ink)' }}>{highlightText(p.text)}</p>
+              </div>
             </div>
           ))}
         </div>
       )}
 
       {tab === 'predicted' && (
-        <div className="space-y-3">
+        <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
           {allPredicted.map((p) => (
-            <div key={p.key} className="editorial-callout space-y-1">
-              <div className="text-[12px] font-bold" style={{ color: 'var(--accent)' }}>{p.sectionTitle}</div>
-              <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink)' }}>{highlightText(p.text)}</p>
+            <div key={p.key} className="py-4" style={{ borderColor: 'var(--line)' }}>
+              <div className="quote-rule space-y-1">
+                <div className="type-meta font-semibold" style={{ color: 'var(--accent)' }}>{p.sectionTitle}</div>
+                <p className="read-body" style={{ color: 'var(--ink)' }}>{highlightText(p.text)}</p>
+              </div>
             </div>
           ))}
         </div>
       )}
 
       {tab === 'search' && (
-        <div className="space-y-6">
+        <div className="space-y-7">
           <div className="relative">
             <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} />
             <input
@@ -219,19 +229,19 @@ export function MemoryPage({
           </div>
 
           {query.trim() && (
-            <div className="space-y-7">
+            <div className="space-y-8">
               {searchResults.nums.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-[12.5px] font-semibold" style={{ color: 'var(--muted)' }}>
+                  <h3 className="type-meta font-semibold" style={{ color: 'var(--muted)' }}>
                     匹配数字 / 阈值（{searchResults.nums.length}）
                   </h3>
                   <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
                     {searchResults.nums.map((n) => (
-                      <div key={n.key} className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 sm:gap-4 text-[14px]" style={{ borderColor: 'var(--line)' }}>
+                      <div key={n.key} className="py-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 sm:gap-4 read-body" style={{ borderColor: 'var(--line)' }}>
                         <span className="min-w-0 break-words">
-                          {n.item} <span className="text-[12px]" style={{ color: 'var(--muted)' }}>· {n.sectionTitle}</span>
+                          {n.item} <span className="type-meta" style={{ color: 'var(--muted)' }}>· {n.sectionTitle}</span>
                         </span>
-                        <span className="font-semibold tabular-nums break-words sm:text-right sm:max-w-[52%]" style={{ color: 'var(--accent)' }}>
+                        <span className="font-bold tabular-nums break-words [overflow-wrap:anywhere] sm:text-right sm:max-w-[52%]" style={{ color: 'var(--warn)' }}>
                           {n.value}
                         </span>
                       </div>
@@ -242,7 +252,7 @@ export function MemoryPage({
 
               {searchResults.qs.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-[12.5px] font-semibold" style={{ color: 'var(--muted)' }}>
+                  <h3 className="type-meta font-semibold" style={{ color: 'var(--muted)' }}>
                     匹配题目（{searchResults.qs.length}）
                   </h3>
                   <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
@@ -254,12 +264,12 @@ export function MemoryPage({
                         className="w-full py-3.5 text-left space-y-1 cursor-pointer hover:opacity-75"
                         style={{ borderColor: 'var(--line)' }}
                       >
-                        <div className="flex items-center gap-2 text-[12px]">
-                          <span className="font-medium" style={{ color: 'var(--accent)' }}>{typeLabel(q.type)}</span>
+                        <div className="flex items-center gap-2 type-meta">
+                          <span className="font-semibold" style={{ color: 'var(--accent)' }}>{typeLabel(q.type)}</span>
                           <span style={{ color: 'var(--muted)' }}>p.{q.page}</span>
-                          <span className="ml-auto font-medium" style={{ color: 'var(--ok)' }}>答案：{formatAnswer(q, q.answer)}</span>
+                          <span className="ml-auto font-semibold" style={{ color: 'var(--ok)' }}>答案：{formatAnswer(q, q.answer)}</span>
                         </div>
-                        <p className="text-[14px] leading-snug line-clamp-2">{q.stem}</p>
+                        <p className="read-body line-clamp-2">{q.stem}</p>
                       </button>
                     ))}
                   </div>
@@ -268,16 +278,18 @@ export function MemoryPage({
 
               {searchResults.kps.length > 0 && (
                 <section className="space-y-2">
-                  <h3 className="text-[12.5px] font-semibold" style={{ color: 'var(--muted)' }}>
+                  <h3 className="type-meta font-semibold" style={{ color: 'var(--muted)' }}>
                     匹配重点（{searchResults.kps.length}）
                   </h3>
-                  <div className="space-y-3">
+                  <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
                     {searchResults.kps.map((k, idx) => (
-                      <div key={idx} className="editorial-callout text-[13.5px] space-y-1">
-                        <div className="text-[11.5px] font-medium" style={{ color: 'var(--accent)' }}>
-                          {k.section} · {k.title}
+                      <div key={idx} className="py-3.5" style={{ borderColor: 'var(--line)' }}>
+                        <div className="quote-rule space-y-1">
+                          <div className="type-meta font-semibold" style={{ color: 'var(--accent)' }}>
+                            {k.section} · {k.title}
+                          </div>
+                          <p className="read-body" style={{ color: 'var(--ink)' }}>{highlightText(k.point)}</p>
                         </div>
-                        <p className="leading-relaxed" style={{ color: 'var(--ink)' }}>{highlightText(k.point)}</p>
                       </div>
                     ))}
                   </div>
@@ -285,7 +297,7 @@ export function MemoryPage({
               )}
 
               {!searchResults.nums.length && !searchResults.qs.length && !searchResults.kps.length && (
-                <p className="py-10 text-center text-[14px]" style={{ color: 'var(--muted)' }}>没有找到与“{query}”相关的内容</p>
+                <p className="py-10 text-center read-body" style={{ color: 'var(--muted)' }}>没有找到与“{query}”相关的内容</p>
               )}
             </div>
           )}
