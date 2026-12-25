@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { BookOpenCheck, Lock, Eye, EyeOff } from 'lucide-react'
+import { BookOpenCheck, Eye, EyeOff, Lock } from 'lucide-react'
 import { api, ApiError } from '../api'
 import type { UserInfo } from '../types'
 
@@ -33,24 +33,24 @@ export function LoginView({
   }
 
   return (
-    <div className="min-h-dvh flex flex-col items-center justify-center px-5 py-10">
-      <div className="w-full max-w-[380px] animate-enter">
-        <div className="flex flex-col items-center text-center mb-8">
+    <div className="min-h-dvh flex flex-col items-center justify-center px-6 py-12">
+      <div className="w-full max-w-[340px] animate-enter">
+        <div className="mb-10 text-center">
           <div
-            className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4 shadow-sm"
+            className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-5"
             style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
           >
-            <BookOpenCheck size={28} strokeWidth={1.8} />
+            <BookOpenCheck size={23} strokeWidth={1.9} />
           </div>
-          <h1 className="text-[24px] font-semibold tracking-tight">渠运备考</h1>
-          <p className="mt-1.5 text-[14px]" style={{ color: 'var(--muted)' }}>
-            建行专业技术职务等级考试 · 个人云端学习空间
+          <h1 className="text-[28px] font-semibold tracking-[-0.025em]">渠运备考</h1>
+          <p className="mt-2 text-[14px]" style={{ color: 'var(--muted)' }}>
+            建行专业技术职务等级考试 · 云端学习空间
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="card-surface p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="login-user" className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ink-secondary)' }}>
+            <label htmlFor="login-user" className="block text-[12.5px] font-medium mb-1.5" style={{ color: 'var(--muted)' }}>
               账号
             </label>
             <input
@@ -59,17 +59,13 @@ export function LoginView({
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="请输入账号"
-              className="w-full h-11 px-3.5 rounded-xl text-[15px] outline-none transition"
-              style={{
-                background: 'var(--surface-subtle)',
-                color: 'var(--ink)',
-              }}
+              placeholder="输入账号"
+              className="clean-input w-full h-12 px-4 text-[15px]"
             />
           </div>
 
           <div>
-            <label htmlFor="login-pass" className="block text-[13px] font-medium mb-1.5" style={{ color: 'var(--ink-secondary)' }}>
+            <label htmlFor="login-pass" className="block text-[12.5px] font-medium mb-1.5" style={{ color: 'var(--muted)' }}>
               密码
             </label>
             <div className="relative">
@@ -79,18 +75,14 @@ export function LoginView({
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="请输入密码"
-                className="w-full h-11 pl-3.5 pr-11 rounded-xl text-[15px] outline-none transition"
-                style={{
-                  background: 'var(--surface-subtle)',
-                  color: 'var(--ink)',
-                }}
+                placeholder="输入密码"
+                className="clean-input w-full h-12 pl-4 pr-11 text-[15px]"
               />
               <button
                 type="button"
                 onClick={() => setShowPwd((v) => !v)}
                 aria-label={showPwd ? '隐藏密码' : '显示密码'}
-                className="absolute right-0 top-0 h-11 w-11 flex items-center justify-center cursor-pointer"
+                className="absolute right-0 top-0 h-12 w-11 flex items-center justify-center cursor-pointer"
                 style={{ color: 'var(--muted)' }}
               >
                 {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -99,19 +91,19 @@ export function LoginView({
           </div>
 
           {error && (
-            <p className="text-[13px] px-3 py-2 rounded-lg" style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}>
+            <p className="text-[13px] px-3 py-2 editorial-callout-bad" style={{ color: 'var(--bad)' }}>
               {error}
             </p>
           )}
 
-          <button type="submit" disabled={loading} className="btn-primary w-full h-11 text-[15px] mt-1">
+          <button type="submit" disabled={loading} className="btn-primary w-full h-12 text-[15px] mt-2">
             {loading ? '正在登录…' : '登录并同步进度'}
           </button>
         </form>
 
-        <div className="mt-5 flex items-center justify-center gap-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>
-          <Lock size={13} />
-          <span>教材属于内部资料，题库仅对已登录账号开放</span>
+        <div className="mt-8 flex items-center justify-center gap-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>
+          <Lock size={12.5} />
+          <span>内部教材仅限已登录账号访问</span>
         </div>
       </div>
     </div>

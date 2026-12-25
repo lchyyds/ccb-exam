@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, Play, Star, Timer, Filter } from 'lucide-react'
+import { ChevronDown, ChevronRight, Play, Star, Timer } from 'lucide-react'
 import type { BookData, Question, QuestionProgress, QuestionType } from '../types'
 import { shortChapterTitle, shortSectionTitle, shuffle } from '../utils'
 import type { QuizSessionConfig } from '../components/QuizPlayer'
@@ -60,7 +60,6 @@ export function PracticePage({
   }
 
   const launchMock = () => {
-    // Weighted balanced mock exam mimicking real distribution (single/multi/judge)
     const objPool = book.questions.filter((q) => q.type !== 'essay')
     const pick = (t: QuestionType, target: number) => shuffle(objPool.filter((q) => q.type === t)).slice(0, target)
     let selected: Question[]
@@ -82,7 +81,6 @@ export function PracticePage({
   }
 
   const filteredTotal = book.questions.filter(filterQuestion).length
-
   const filters: Array<{ key: FilterMode; label: string }> = [
     { key: 'all', label: '全部' },
     { key: 'todo', label: '未做' },
@@ -94,74 +92,65 @@ export function PracticePage({
   ]
 
   return (
-    <div className="space-y-5 animate-enter">
+    <div className="space-y-6 animate-enter">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-[24px] font-semibold tracking-tight">章节刷题</h1>
-          <p className="text-[13px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-            按教材 3 篇 9 章 38 节分类 · 当前筛选 {filteredTotal} 题
+          <h1 className="text-[28px] font-semibold tracking-[-0.025em]">章节刷题</h1>
+          <p className="text-[13.5px] mt-1 tabular-nums" style={{ color: 'var(--muted)' }}>
+            共 3 篇 9 章 38 节 · 当前筛选 {filteredTotal} 题
           </p>
         </div>
         <button
           type="button"
           onClick={() => setMockOpen(true)}
-          className="btn-primary h-9 px-3.5 flex items-center gap-1.5 text-[13px] shrink-0"
+          className="btn-primary h-9 px-4 flex items-center gap-1.5 text-[13px] shrink-0"
         >
-          <Timer size={15} /> 模拟考
+          <Timer size={14} /> 模拟考
         </button>
       </div>
 
-      {/* Filter pills */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-        <Filter size={14} className="shrink-0" style={{ color: 'var(--muted)' }} />
-        {filters.map((f) => {
-          const active = filter === f.key
-          return (
-            <button
-              key={f.key}
-              type="button"
-              onClick={() => setFilter(f.key)}
-              className="h-8 px-3 rounded-full text-[13px] font-medium shrink-0 cursor-pointer transition"
-              style={{
-                background: active ? 'var(--accent)' : 'var(--surface)',
-                color: active ? 'var(--accent-ink)' : 'var(--ink-secondary)',
-                border: `1px solid ${active ? 'var(--accent)' : 'var(--line)'}`,
-              }}
-            >
-              {f.label}
-            </button>
-          )
-        })}
+      {/* Minimal underline filter bar */}
+      <div className="flex items-center gap-5 overflow-x-auto no-scrollbar hairline-b">
+        {filters.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            aria-selected={filter === f.key}
+            onClick={() => setFilter(f.key)}
+            className="u-tab"
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
-      {/* Start filtered batch */}
       {filteredTotal > 0 && (
         <button
           type="button"
           onClick={startGlobalFilter}
-          className="w-full card-surface px-4 py-3 flex items-center justify-between text-[14px] font-medium cursor-pointer hover:opacity-90"
+          className="w-full soft-panel px-4 py-3.5 flex items-center justify-between text-[14px] font-medium cursor-pointer hover:opacity-85 transition"
         >
           <span>直接开始当前筛选全部题目（{filteredTotal} 题）</span>
-          <Play size={16} style={{ color: 'var(--accent)' }} fill="currentColor" />
+          <Play size={15} style={{ color: 'var(--accent)' }} fill="currentColor" />
         </button>
       )}
 
-      {/* 3 Parts -> 9 Chapters -> 38 Sections */}
-      <div className="space-y-6">
+      {/* Open chapter list — zero nested bordered boxes */}
+      <div className="space-y-8">
         {book.parts.map((part) => (
-          <div key={part.name} className="space-y-2.5">
-            <h2 className="text-[13px] font-semibold px-1" style={{ color: 'var(--muted)' }}>
+          <div key={part.name} className="space-y-1">
+            <h2 className="text-[12px] font-semibold tracking-wider pb-2" style={{ color: 'var(--muted)' }}>
               {part.name}
             </h2>
-            <div className="space-y-2.5">
+            <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
               {part.chapters.map((ch) => {
                 const open = Boolean(expandedCh[ch.name])
                 const chMatched = book.questions.filter((q) => ch.sectionIds.includes(q.sectionId) && filterQuestion(q))
                 const chDone = book.questions.filter((q) => ch.sectionIds.includes(q.sectionId) && (progressMap[`${book.id}::${q.id}`]?.attempts || 0) > 0).length
                 const chPct = ch.questionCount > 0 ? Math.round((chDone / ch.questionCount) * 100) : 0
                 return (
-                  <div key={ch.name} className="card-surface overflow-hidden">
-                    <div className="flex items-center gap-2 px-4 py-3.5">
+                  <div key={ch.name} style={{ borderColor: 'var(--line)' }}>
+                    <div className="flex items-center gap-3 py-4">
                       <button
                         type="button"
                         onClick={() => setExpandedCh((prev) => ({ ...prev, [ch.name]: !prev[ch.name] }))}
@@ -169,13 +158,13 @@ export function PracticePage({
                       >
                         {open ? <ChevronDown size={17} style={{ color: 'var(--muted)' }} /> : <ChevronRight size={17} style={{ color: 'var(--muted)' }} />}
                         <div className="min-w-0 flex-1">
-                          <div className="text-[15px] font-semibold truncate">{ch.name}</div>
-                          <div className="flex items-center gap-2 mt-1">
-                            <div className="w-20 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-subtle)' }}>
+                          <div className="text-[15.5px] font-semibold truncate">{ch.name}</div>
+                          <div className="flex items-center gap-2.5 mt-1.5">
+                            <div className="w-20 h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--surface-subtle)' }}>
                               <div className="h-full rounded-full" style={{ width: `${chPct}%`, background: 'var(--accent)' }} />
                             </div>
                             <span className="text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-                              {chDone}/{ch.questionCount} · 筛出 {chMatched.length}
+                              已做 {chDone}/{ch.questionCount} · 筛出 {chMatched.length}
                             </span>
                           </div>
                         </div>
@@ -184,14 +173,14 @@ export function PracticePage({
                         type="button"
                         disabled={chMatched.length === 0}
                         onClick={() => startChapter(ch.name, ch.sectionIds)}
-                        className="btn-subtle h-8 px-3 text-[12px] shrink-0 disabled:opacity-40"
+                        className="btn-subtle h-8 px-3.5 text-[12.5px] shrink-0 disabled:opacity-40"
                       >
                         刷本章
                       </button>
                     </div>
 
                     {open && (
-                      <div className="hairline-t divide-y" style={{ borderColor: 'var(--line)' }}>
+                      <div className="pl-6 pb-3 divide-y" style={{ borderColor: 'var(--line)' }}>
                         {ch.sectionIds.map((sid) => {
                           const s = book.sections.find((sec) => sec.id === sid)
                           if (!s) return null
@@ -204,24 +193,24 @@ export function PracticePage({
                               type="button"
                               disabled={matched.length === 0}
                               onClick={() => startSection(sid, s.title)}
-                              className="w-full px-5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:opacity-85 disabled:opacity-45 disabled:cursor-not-allowed"
+                              className="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:opacity-75 disabled:opacity-40 disabled:cursor-not-allowed transition"
                               style={{ borderColor: 'var(--line)' }}
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="text-[14px] font-medium flex items-center gap-1.5">
                                   <span className="truncate">{s.title}</span>
                                   {s.importance === 3 && (
-                                    <Star size={12} style={{ color: 'var(--warn)' }} fill="currentColor" className="shrink-0" />
+                                    <Star size={11.5} style={{ color: 'var(--warn)' }} fill="currentColor" className="shrink-0" />
                                   )}
                                 </div>
                                 <div className="text-[12px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-                                  已做 {done}/{s.questionCount} · p.{s.startPage}-{s.endPage}
-                                  {wr > 0 && <span className="ml-2" style={{ color: 'var(--bad)' }}>错 {wr}</span>}
+                                  {done}/{s.questionCount} · p.{s.startPage}-{s.endPage}
+                                  {wr > 0 && <span className="ml-2 font-medium" style={{ color: 'var(--bad)' }}>错 {wr}</span>}
                                 </div>
                               </div>
                               <span
-                                className="text-[12px] font-medium px-2.5 py-1 rounded-full shrink-0 tabular-nums"
-                                style={{ background: matched.length > 0 ? 'var(--accent-soft)' : 'var(--surface-subtle)', color: matched.length > 0 ? 'var(--accent)' : 'var(--muted)' }}
+                                className="text-[13px] font-medium tabular-nums shrink-0"
+                                style={{ color: matched.length > 0 ? 'var(--accent)' : 'var(--muted)' }}
                               >
                                 {matched.length} 题
                               </span>
@@ -240,28 +229,28 @@ export function PracticePage({
 
       {/* Mock exam setup modal */}
       {mockOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" onClick={() => setMockOpen(false)}>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 p-0 sm:p-4" onClick={() => setMockOpen(false)}>
           <div
             className="w-full sm:max-w-[400px] rounded-t-3xl sm:rounded-2xl p-6 space-y-5 safe-bottom animate-enter"
-            style={{ background: 'var(--surface)' }}
+            style={{ background: 'var(--bg)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div>
               <h3 className="text-[18px] font-semibold">全真模拟考试</h3>
               <p className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
-                按单选 / 多选 / 判断均衡随机抽题，交卷后自动算分并同步记录。
+                按单选 / 多选 / 判断均衡随机抽题，交卷后同步成绩并附逐项解析。
               </p>
             </div>
 
             <div className="space-y-2">
-              <div className="text-[13px] font-medium" style={{ color: 'var(--ink-secondary)' }}>题量</div>
+              <div className="text-[13px] font-medium" style={{ color: 'var(--muted)' }}>题量</div>
               <div className="grid grid-cols-4 gap-2">
                 {[30, 50, 100, book.questions.filter((q) => q.type !== 'essay').length].map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => setMockSize(n)}
-                    className="h-10 rounded-xl text-[13px] font-medium tabular-nums cursor-pointer"
+                    className="h-10 rounded-full text-[13px] font-medium tabular-nums cursor-pointer"
                     style={{
                       background: mockSize === n ? 'var(--accent)' : 'var(--surface-subtle)',
                       color: mockSize === n ? 'var(--accent-ink)' : 'var(--ink)',
@@ -274,14 +263,14 @@ export function PracticePage({
             </div>
 
             <div className="space-y-2">
-              <div className="text-[13px] font-medium" style={{ color: 'var(--ink-secondary)' }}>考试时长</div>
+              <div className="text-[13px] font-medium" style={{ color: 'var(--muted)' }}>考试时长</div>
               <div className="grid grid-cols-4 gap-2">
                 {[20, 45, 60, 90].map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setMockMinutes(m)}
-                    className="h-10 rounded-xl text-[13px] font-medium tabular-nums cursor-pointer"
+                    className="h-10 rounded-full text-[13px] font-medium tabular-nums cursor-pointer"
                     style={{
                       background: mockMinutes === m ? 'var(--accent)' : 'var(--surface-subtle)',
                       color: mockMinutes === m ? 'var(--accent-ink)' : 'var(--ink)',

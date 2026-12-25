@@ -5,6 +5,12 @@ export interface QuestionOption {
   text: string
 }
 
+export interface RelatedPoint {
+  title: string
+  quote: string
+  page?: number
+}
+
 export interface Question {
   id: string
   sectionId: string
@@ -15,6 +21,8 @@ export interface Question {
   options: QuestionOption[]
   answer: string
   explanation?: string
+  optionAnalysis?: Record<string, string>
+  relatedPoint?: RelatedPoint
   note?: string
 }
 

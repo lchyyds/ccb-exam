@@ -381,6 +381,11 @@ export function App() {
         onSaveNote={handleSaveNote}
         onSubmitExam={handleSubmitExam}
         onRetryWrongs={(wrongs) => setQuiz({ mode: 'practice', title: '模拟考错题重练', questions: wrongs })}
+        onOpenSectionPoints={(sid) => {
+          setQuiz(null)
+          setFocusSectionId(sid)
+          setTab('points')
+        }}
       />
     )
   }
