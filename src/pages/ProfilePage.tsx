@@ -10,6 +10,10 @@ export function ProfilePage({
   progressMap,
   mocks,
   prefs,
+  soundOn,
+  dailyGoal,
+  onToggleSound,
+  onChangeDailyGoal,
   onUpdatePrefs,
   onPracticeList,
   onRemoveWrong,
@@ -23,6 +27,10 @@ export function ProfilePage({
   progressMap: Record<string, QuestionProgress>
   mocks: MockExamRecord[]
   prefs: UserPrefs
+  soundOn: boolean
+  dailyGoal: number
+  onToggleSound: () => void
+  onChangeDailyGoal: (goal: number) => void
   onUpdatePrefs: (patch: Partial<UserPrefs>) => void
   onPracticeList: (title: string, qs: Question[]) => void
   onRemoveWrong: (qid: string) => void
@@ -302,13 +310,43 @@ export function ProfilePage({
                 </div>
               </div>
 
+              <div className="py-3.5 flex items-center justify-between gap-3">
+                <span className="text-[14.5px]">每日刷题小目标</span>
+                <div className="flex items-center gap-1.5">
+                  {[10, 20, 30, 50].map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => onChangeDailyGoal(g)}
+                      className="h-8 px-3 rounded-full text-[12.5px] font-medium tabular-nums cursor-pointer"
+                      style={{
+                        background: dailyGoal === g ? 'var(--accent)' : 'var(--surface-subtle)',
+                        color: dailyGoal === g ? 'var(--accent-ink)' : 'var(--ink)',
+                      }}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="py-3.5 flex items-center justify-between gap-3 cursor-pointer">
+                <span className="text-[14.5px]">答题与翻卡提示音效</span>
+                <input
+                  type="checkbox"
+                  checked={soundOn}
+                  onChange={onToggleSound}
+                  className="w-4 h-4 accent-[#2155cd]"
+                />
+              </label>
+
               <label className="py-3.5 flex items-center justify-between gap-3 cursor-pointer">
                 <span className="text-[14.5px]">答完自动展开逐项解析与知识点</span>
                 <input
                   type="checkbox"
                   checked={prefs.showExplainAfterAnswer ?? true}
                   onChange={(e) => onUpdatePrefs({ showExplainAfterAnswer: e.target.checked })}
-                  className="w-4 h-4 accent-[#164a8a]"
+                  className="w-4 h-4 accent-[#2155cd]"
                 />
               </label>
 

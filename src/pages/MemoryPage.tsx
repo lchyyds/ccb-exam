@@ -1,18 +1,21 @@
 import { useMemo, useState } from 'react'
 import { Eye, EyeOff, Search } from 'lucide-react'
 import type { BookData, Question } from '../types'
+import { highlightText } from '../highlight'
 import { formatAnswer, shortSectionTitle, typeLabel } from '../utils'
 
-type MemTab = 'numbers' | 'pitfalls' | 'predicted' | 'search'
+export type MemTab = 'numbers' | 'pitfalls' | 'predicted' | 'search'
 
 export function MemoryPage({
   book,
+  initialTab = 'numbers',
   onOpenQuestion,
 }: {
   book: BookData
+  initialTab?: MemTab
   onOpenQuestion: (q: Question) => void
 }) {
-  const [tab, setTab] = useState<MemTab>('numbers')
+  const [tab, setTab] = useState<MemTab>(initialTab)
   const [hideValues, setHideValues] = useState(false)
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({})
   const [query, setQuery] = useState('')
@@ -184,8 +187,8 @@ export function MemoryPage({
         <div className="space-y-3">
           {allPitfalls.map((p) => (
             <div key={p.key} className="editorial-callout-bad space-y-1">
-              <div className="text-[12px] font-medium" style={{ color: 'var(--bad)' }}>{p.sectionTitle}</div>
-              <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink)' }}>{p.text}</p>
+              <div className="text-[12px] font-bold" style={{ color: 'var(--bad)' }}>{p.sectionTitle}</div>
+              <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink)' }}>{highlightText(p.text)}</p>
             </div>
           ))}
         </div>
@@ -195,8 +198,8 @@ export function MemoryPage({
         <div className="space-y-3">
           {allPredicted.map((p) => (
             <div key={p.key} className="editorial-callout space-y-1">
-              <div className="text-[12px] font-medium" style={{ color: 'var(--accent)' }}>{p.sectionTitle}</div>
-              <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink)' }}>{p.text}</p>
+              <div className="text-[12px] font-bold" style={{ color: 'var(--accent)' }}>{p.sectionTitle}</div>
+              <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink)' }}>{highlightText(p.text)}</p>
             </div>
           ))}
         </div>
@@ -274,7 +277,7 @@ export function MemoryPage({
                         <div className="text-[11.5px] font-medium" style={{ color: 'var(--accent)' }}>
                           {k.section} · {k.title}
                         </div>
-                        <p className="leading-relaxed" style={{ color: 'var(--ink)' }}>{k.point}</p>
+                        <p className="leading-relaxed" style={{ color: 'var(--ink)' }}>{highlightText(k.point)}</p>
                       </div>
                     ))}
                   </div>

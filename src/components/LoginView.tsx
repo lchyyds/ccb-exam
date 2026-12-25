@@ -36,11 +36,8 @@ export function LoginView({
     <div className="min-h-dvh flex flex-col items-center justify-center px-6 py-12">
       <div className="w-full max-w-[340px] animate-enter">
         <div className="mb-10 text-center">
-          <div
-            className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-5"
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-          >
-            <BookOpenCheck size={23} strokeWidth={1.9} />
+          <div className="hero-card w-14 h-14 flex items-center justify-center mx-auto mb-5 !rounded-2xl">
+            <BookOpenCheck size={26} strokeWidth={2} />
           </div>
           <h1 className="text-[28px] font-semibold tracking-[-0.025em]">渠运备考</h1>
           <p className="mt-2 text-[14px]" style={{ color: 'var(--muted)' }}>

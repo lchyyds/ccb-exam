@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bookmark,
@@ -8,12 +9,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Flame,
   Grid,
+  Hash,
   NotebookPen,
   Trophy,
+  Volume2,
+  VolumeX,
   X,
+  Zap,
 } from 'lucide-react'
 import type { MockExamRecord, Question, QuestionProgress, SectionData } from '../types'
+import { highlightText, splitBiteBullets } from '../highlight'
+import { playCorrect, playFinish, playWrong, type SavedQuizSession } from '../feedback'
 import { checkCorrect, formatAnswer, formatDuration, shortSectionTitle, typeLabel } from '../utils'
 
 export interface QuizSessionConfig {
@@ -22,6 +30,9 @@ export interface QuizSessionConfig {
   questions: Question[]
   startIndex?: number
   durationSec?: number
+  initialAnswers?: Record<string, string>
+  initialRevealed?: Record<string, boolean>
+  initialElapsed?: number
 }
 
 export function QuizPlayer({
@@ -29,42 +40,73 @@ export function QuizPlayer({
   sectionMap,
   progressMap,
   bookId,
-  autoNext,
+  soundOn,
   showExplainAfterAnswer,
+  onToggleSound,
+  onPersistSession,
+  onFinishClearSession,
   onExit,
   onAnswer,
   onToggleFavorite,
   onSaveNote,
   onSubmitExam,
   onRetryWrongs,
-  onOpenSectionPoints,
 }: {
   config: QuizSessionConfig
   sectionMap: Map<string, SectionData>
   progressMap: Record<string, QuestionProgress>
   bookId: string
-  autoNext: boolean
+  soundOn: boolean
   showExplainAfterAnswer: boolean
+  onToggleSound: () => void
+  onPersistSession: (s: SavedQuizSession) => void
+  onFinishClearSession: () => void
   onExit: () => void
   onAnswer: (q: Question, ans: string, isCorrect: boolean) => void
   onToggleFavorite: (q: Question) => void
   onSaveNote: (q: Question, note: string) => void
   onSubmitExam: (record: Omit<MockExamRecord, 'id' | 'createdAt'>) => void
   onRetryWrongs?: (wrongs: Question[]) => void
-  onOpenSectionPoints?: (sectionId: string) => void
 }) {
   const [idx, setIdx] = useState(config.startIndex || 0)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
+  const [answers, setAnswers] = useState<Record<string, string>>(config.initialAnswers || {})
+  const [revealed, setRevealed] = useState<Record<string, boolean>>(config.initialRevealed || {})
   const [multiDraft, setMultiDraft] = useState<string[]>([])
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [pointsDrawerSec, setPointsDrawerSec] = useState<SectionData | null>(null)
   const [noteOpen, setNoteOpen] = useState(false)
   const [noteDraft, setNoteDraft] = useState('')
   const [examSubmitted, setExamSubmitted] = useState(false)
-  const [elapsed, setElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(config.initialElapsed || 0)
+
+  // 即时反馈状态（连对火焰 / +XP 飘字 / 答错轻抖 / 完成结算）
+  const [combo, setCombo] = useState(0)
+  const [maxCombo, setMaxCombo] = useState(0)
+  const [sessionXp, setSessionXp] = useState(0)
+  const [xpPop, setXpPop] = useState<number | null>(null)
+  const [shake, setShake] = useState(false)
+  const [showComplete, setShowComplete] = useState(false)
 
   const q = config.questions[idx]
   const total = config.questions.length
+
+  // 每一次切题或作答自动存档（仅对多题组或模拟考存档，避免点开单题搜索覆盖原进度）
+  useEffect(() => {
+    if (examSubmitted || showComplete) return
+    if (total <= 1 && config.mode === 'practice') return
+    onPersistSession({
+      bookId,
+      mode: config.mode,
+      title: config.title,
+      questionIds: config.questions.map((x) => x.id),
+      idx,
+      answers,
+      revealed,
+      durationSec: config.durationSec,
+      elapsed,
+      savedAt: Date.now(),
+    })
+  }, [idx, answers, revealed, examSubmitted, showComplete])
 
   useEffect(() => {
     setMultiDraft(answers[q.id] ? answers[q.id].split('') : [])
@@ -107,17 +149,41 @@ export function QuizPlayer({
     return { correct, wrongs, score, detail }
   }, [examSubmitted, answers, config.questions, total])
 
+  const practiceStats = useMemo(() => {
+    let done = 0
+    let right = 0
+    const wrongs: Question[] = []
+    for (const item of config.questions) {
+      const ua = answers[item.id]
+      if (!ua) continue
+      done += 1
+      if (checkCorrect(item, ua)) right += 1
+      else wrongs.push(item)
+    }
+    return { done, right, wrongs }
+  }, [config.questions, answers])
+
   const commitAnswer = (ans: string) => {
     const ok = checkCorrect(q, ans)
     setAnswers((prev) => ({ ...prev, [q.id]: ans }))
     if (config.mode === 'practice') {
       setRevealed((prev) => ({ ...prev, [q.id]: true }))
       onAnswer(q, ans, ok)
-      // 仅在无详细逐项解析或明确开启快速连刷时自动翻页（保留时间看知识点）
-      if (ok && autoNext && !showExplainAfterAnswer && idx < total - 1 && q.type !== 'essay') {
-        window.setTimeout(() => {
-          setIdx((cur) => (cur < total - 1 ? cur + 1 : cur))
-        }, 420)
+      if (ok) {
+        const nextCombo = combo + 1
+        setCombo(nextCombo)
+        setMaxCombo((m) => Math.max(m, nextCombo))
+        const gain = nextCombo >= 3 ? 15 : 10
+        setSessionXp((x) => x + gain)
+        setXpPop(gain)
+        window.setTimeout(() => setXpPop(null), 850)
+        if (soundOn) playCorrect(nextCombo)
+      } else {
+        setCombo(0)
+        setSessionXp((x) => x + 2)
+        setShake(true)
+        window.setTimeout(() => setShake(false), 320)
+        if (soundOn) playWrong()
       }
     }
   }
@@ -147,10 +213,22 @@ export function QuizPlayer({
     setRevealed((prev) => ({ ...prev, [q.id]: true }))
     setAnswers((prev) => ({ ...prev, [q.id]: 'READ' }))
     onAnswer(q, 'READ', true)
+    if (soundOn) playCorrect(1)
+  }
+
+  const handleNextOrFinish = () => {
+    if (idx < total - 1) {
+      setIdx((i) => i + 1)
+    } else if (config.mode === 'practice') {
+      if (soundOn) playFinish()
+      onFinishClearSession()
+      setShowComplete(true)
+    }
   }
 
   const finalizeExam = () => {
     if (examSubmitted) return
+    if (soundOn) playFinish()
     let correct = 0
     const detail = config.questions.map((item) => {
       const ua = answers[item.id] || ''
@@ -169,13 +247,13 @@ export function QuizPlayer({
       durationSec: elapsed,
       detail,
     })
+    onFinishClearSession()
     setExamSubmitted(true)
   }
 
   const answeredCount = config.questions.filter((item) => Boolean(answers[item.id])).length
   const pct = total > 0 ? Math.round(((idx + 1) / total) * 100) : 0
 
-  // Fallback related key point from section if question has no explicit relatedPoint
   const matchedPoint = q.relatedPoint?.quote
     ? q.relatedPoint
     : section?.keyPoints?.[0]
@@ -191,41 +269,108 @@ export function QuizPlayer({
         .filter((k) => Boolean(q.optionAnalysis?.[k]))
         .map((k) => ({
           key: k,
-          label: q.type === 'judge' ? (k === 'T' ? '正确' : '错误') : k,
+          label: q.type === 'judge' ? (k === 'T' ? '对' : '错') : k,
           isRight: q.answer.includes(k),
-          reason: q.optionAnalysis![k],
-          optText: q.options.find((o) => o.key === k)?.text || '',
+          reason: q.optionAnalysis![k].replace(/^(正确|错误|对|错|误)[。，、；：.\s]+/, ''),
         }))
     : []
 
+  if (showComplete) {
+    const acc = practiceStats.done > 0 ? Math.round((practiceStats.right / practiceStats.done) * 100) : 100
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center px-6 py-12 animate-enter" style={{ background: 'var(--bg)' }}>
+        <div className="w-full max-w-[380px] text-center space-y-6">
+          <div
+            className="w-20 h-20 rounded-3xl flex items-center justify-center mx-auto"
+            style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
+          >
+            <Trophy size={40} />
+          </div>
+          <div>
+            <h1 className="text-[26px] font-bold tracking-tight">本组刷完啦！</h1>
+            <p className="text-[14px] mt-1.5" style={{ color: 'var(--muted)' }}>
+              {config.title} · 已同步至云端
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 soft-panel py-4 px-3">
+            <div>
+              <div className="text-[22px] font-bold tabular-nums" style={{ color: 'var(--ok)' }}>{acc}%</div>
+              <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--muted)' }}>正确率</div>
+            </div>
+            <div>
+              <div className="text-[22px] font-bold tabular-nums" style={{ color: 'var(--flame)' }}>{maxCombo}</div>
+              <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--muted)' }}>最高连对</div>
+            </div>
+            <div>
+              <div className="text-[22px] font-bold tabular-nums" style={{ color: 'var(--violet)' }}>+{sessionXp}</div>
+              <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--muted)' }}>获得经验</div>
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            {practiceStats.wrongs.length > 0 && onRetryWrongs && (
+              <button
+                type="button"
+                onClick={() => onRetryWrongs(practiceStats.wrongs)}
+                className="btn-primary w-full h-12 text-[15px]"
+              >
+                顺手消灭本组错题（{practiceStats.wrongs.length} 题）
+              </button>
+            )}
+            <button type="button" onClick={onExit} className="btn-subtle w-full h-12 text-[15px]">
+              返回首页
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-dvh flex flex-col" style={{ background: 'var(--bg)' }}>
-      {/* Clean top bar */}
+      {/* Clean sticky header with Combo Flame & Sound toggle */}
       <header className="sticky top-0 z-30 glass-bar hairline-b safe-top">
-        <div className="max-w-[740px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-[740px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onExit}
-            className="h-9 -ml-1 px-1 flex items-center gap-1.5 text-[14px] font-medium cursor-pointer hover:opacity-70"
+            className="h-9 -ml-1 px-1 flex items-center gap-1 text-[14px] font-semibold cursor-pointer hover:opacity-70"
             style={{ color: 'var(--ink)' }}
           >
             <ArrowLeft size={19} />
-            <span className="truncate max-w-[155px] sm:max-w-[280px]">{config.title}</span>
+            <span className="truncate max-w-[130px] sm:max-w-[240px]">{config.title}</span>
           </button>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {combo >= 2 && config.mode === 'practice' && (
+              <span
+                key={combo}
+                className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[12px] font-bold tabular-nums animate-combo"
+                style={{ background: 'var(--warn-soft)', color: 'var(--flame)' }}
+              >
+                <Flame size={12.5} fill="currentColor" /> {combo}连对
+              </span>
+            )}
             {config.mode === 'exam' && !examSubmitted && (
               <span
-                className="flex items-center gap-1 text-[13px] font-medium tabular-nums"
+                className="flex items-center gap-1 text-[13px] font-semibold tabular-nums"
                 style={{ color: remainSec !== null && remainSec < 300 ? 'var(--bad)' : 'var(--ink-secondary)' }}
               >
                 <Clock size={14} />
                 {remainSec !== null ? formatDuration(remainSec) : formatDuration(elapsed)}
               </span>
             )}
-            <span className="text-[13px] tabular-nums" style={{ color: 'var(--muted)' }}>
-              {idx + 1} / {total}
+            <span className="text-[12.5px] font-semibold tabular-nums" style={{ color: 'var(--muted)' }}>
+              {idx + 1}/{total}
             </span>
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-label={soundOn ? '关闭音效' : '开启音效'}
+              className="h-8 w-8 rounded-full flex items-center justify-center cursor-pointer hover:opacity-75"
+              style={{ background: 'var(--surface-subtle)', color: soundOn ? 'var(--accent)' : 'var(--muted)' }}
+            >
+              {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
@@ -237,281 +382,283 @@ export function QuizPlayer({
             </button>
           </div>
         </div>
-        <div className="h-[2px] w-full" style={{ background: 'var(--line)' }}>
-          <div className="h-full transition-all duration-300" style={{ width: `${pct}%`, background: 'var(--accent)' }} />
+        <div className="h-[3px] w-full" style={{ background: 'var(--surface-subtle)' }}>
+          <div
+            className="h-full rounded-r-full transition-all duration-300"
+            style={{ width: `${pct}%`, background: 'linear-gradient(90deg, var(--accent), #4f86f7)' }}
+          />
         </div>
       </header>
 
-      {/* Open editorial question canvas */}
-      <main className="flex-1 w-full max-w-[740px] mx-auto px-5 sm:px-6 pt-6 pb-32 animate-enter">
-        {/* Exam summary strip */}
+      {/* Main question canvas */}
+      <main className="relative flex-1 w-full max-w-[740px] mx-auto px-5 sm:px-6 pt-5 pb-32">
+        {xpPop !== null && (
+          <span
+            className="pointer-events-none fixed top-16 right-6 z-40 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[13.5px] font-bold animate-xp"
+            style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
+          >
+            <Zap size={13} fill="currentColor" /> +{xpPop} XP
+          </span>
+        )}
+
+        {/* Exam result banner */}
         {examSubmitted && examSummary && (
           <div className="pb-6 mb-6 hairline-b flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <Trophy
-                size={28}
+                size={30}
                 style={{ color: examSummary.score >= 80 ? 'var(--ok)' : examSummary.score >= 60 ? 'var(--warn)' : 'var(--bad)' }}
               />
               <div>
-                <div className="text-[26px] font-semibold tabular-nums leading-tight">
-                  {examSummary.score} 分
-                </div>
+                <div className="text-[26px] font-bold tabular-nums leading-tight">{examSummary.score} 分</div>
                 <div className="text-[13px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-                  答对 {examSummary.correct} / {total} · 用时 {formatDuration(elapsed)} · 已同步云端
+                  答对 {examSummary.correct}/{total} · 用时 {formatDuration(elapsed)} · 已同步云端
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2">
               {examSummary.wrongs.length > 0 && onRetryWrongs && (
                 <button type="button" onClick={() => onRetryWrongs(examSummary.wrongs)} className="btn-primary h-9 px-4 text-[13px]">
-                  重练错题 ({examSummary.wrongs.length})
+                  消灭错题 ({examSummary.wrongs.length})
                 </button>
               )}
-              <button type="button" onClick={onExit} className="btn-subtle h-9 px-4 text-[13px]">
-                返回
-              </button>
+              <button type="button" onClick={onExit} className="btn-subtle h-9 px-4 text-[13px]">返回</button>
             </div>
           </div>
         )}
 
-        {/* Quiet typographic metadata line */}
-        <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 text-[12.5px] mb-3.5" style={{ color: 'var(--muted)' }}>
-          <span
-            className="font-semibold"
-            style={{ color: q.type === 'multi' ? 'var(--warn)' : 'var(--accent)' }}
-          >
-            {typeLabel(q.type)}
-          </span>
-          {section && (
-            <>
-              <span>·</span>
-              <span className="truncate max-w-[200px]">{shortSectionTitle(section.title)}</span>
-            </>
-          )}
-          <span>·</span>
-          <span className="tabular-nums">p.{q.page}</span>
-          {prog?.inWrongbook && (
-            <>
-              <span>·</span>
-              <span className="font-medium" style={{ color: 'var(--bad)' }}>错题本</span>
-            </>
-          )}
-        </div>
-
-        {/* Question stem */}
-        <h2 className="text-[17.5px] sm:text-[19px] leading-[1.62] font-medium tracking-[-0.015em] mb-6" style={{ color: 'var(--ink)' }}>
-          {q.stem}
-        </h2>
-
-        {/* Borderless options list */}
-        {q.type === 'essay' ? (
-          <div>
-            {!isRevealed ? (
-              <button type="button" onClick={handleRevealEssay} className="btn-primary h-11 px-6 text-[14.5px]">
-                查看教材参考要点
-              </button>
-            ) : (
-              <div className="editorial-callout space-y-2 read-body whitespace-pre-line animate-enter">
-                <div className="text-[13px] font-semibold" style={{ color: 'var(--accent)' }}>教材参考要点</div>
-                <div style={{ color: 'var(--ink-secondary)' }}>{q.answer}</div>
-              </div>
+        <div key={q.id} className={`animate-enter ${shake ? 'animate-shake' : ''}`}>
+          {/* Crisp tag line */}
+          <div className="flex items-center flex-wrap gap-2 text-[12px] mb-3">
+            <span
+              className="font-bold px-2 py-0.5 rounded-full"
+              style={{
+                background: q.type === 'multi' ? 'var(--warn-soft)' : 'var(--accent-soft)',
+                color: q.type === 'multi' ? 'var(--warn)' : 'var(--accent)',
+              }}
+            >
+              {typeLabel(q.type)}
+            </span>
+            {section && (
+              <span className="truncate max-w-[190px]" style={{ color: 'var(--muted)' }}>
+                {shortSectionTitle(section.title)}
+              </span>
+            )}
+            <span className="tabular-nums" style={{ color: 'var(--muted)' }}>p.{q.page}</span>
+            {prog?.inWrongbook && (
+              <span className="font-semibold" style={{ color: 'var(--bad)' }}>· 错题</span>
             )}
           </div>
-        ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
-            {q.options.map((opt) => {
-              const selected = q.type === 'multi'
-                ? (isRevealed ? userAns.includes(opt.key) : multiDraft.includes(opt.key))
-                : userAns === opt.key
-              const isRightKey = q.answer.includes(opt.key)
 
-              let rowBg = 'transparent'
-              let badgeBg = 'var(--surface-subtle)'
-              let badgeColor = 'var(--ink-secondary)'
-              let textColor = 'var(--ink)'
-              if (isRevealed) {
-                if (isRightKey) {
-                  rowBg = 'var(--ok-soft)'
-                  badgeBg = 'var(--ok)'
-                  badgeColor = '#ffffff'
-                } else if (selected && !isRightKey) {
-                  rowBg = 'var(--bad-soft)'
-                  badgeBg = 'var(--bad)'
-                  badgeColor = '#ffffff'
-                } else {
-                  textColor = 'var(--muted)'
-                }
-              } else if (selected) {
-                rowBg = 'var(--accent-soft)'
-                badgeBg = 'var(--accent)'
-                badgeColor = 'var(--accent-ink)'
-              }
+          {/* Stem with highlighted numbers & key rules */}
+          <h2 className="text-[17.5px] sm:text-[19.5px] leading-[1.6] font-semibold tracking-[-0.015em] mb-6">
+            {highlightText(q.stem)}
+          </h2>
 
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => handleSelectOption(opt.key)}
-                  className="w-full text-left px-3 py-4 flex items-start gap-3.5 transition cursor-pointer first:rounded-t-xl last:rounded-b-xl active:opacity-80"
-                  style={{ background: rowBg, borderColor: 'var(--line)' }}
-                >
-                  <span
-                    className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[13px] font-semibold mt-0.5 tabular-nums transition"
-                    style={{ background: badgeBg, color: badgeColor }}
-                  >
-                    {isRevealed && isRightKey ? (
-                      <Check size={15} strokeWidth={2.6} />
-                    ) : isRevealed && selected && !isRightKey ? (
-                      <X size={15} strokeWidth={2.6} />
-                    ) : (
-                      q.type === 'judge' ? (opt.key === 'T' ? '对' : '错') : opt.key
-                    )}
-                  </span>
-                  <span className="read-body flex-1 pt-[1px]" style={{ color: textColor }}>
-                    {opt.text}
-                  </span>
+          {/* Clean tappable option rows */}
+          {q.type === 'essay' ? (
+            <div>
+              {!isRevealed ? (
+                <button type="button" onClick={handleRevealEssay} className="btn-primary h-11 px-6 text-[14.5px]">
+                  查看教材参考要点
                 </button>
-              )
-            })}
-          </div>
-        )}
-
-        {q.type === 'multi' && !isRevealed && config.mode === 'practice' && (
-          <button
-            type="button"
-            disabled={!multiDraft.length}
-            onClick={handleConfirmMulti}
-            className="btn-primary w-full h-12 text-[15px] mt-6"
-          >
-            确认答案{multiDraft.length ? `（已选 ${multiDraft.join('、')}）` : ''}
-          </button>
-        )}
-
-        {/* Editorial answer breakdown & matched textbook knowledge point */}
-        {isRevealed && q.type !== 'essay' && (showExplainAfterAnswer || examSubmitted || !isRightAnswer) && (
-          <section className="mt-8 pt-6 hairline-t space-y-6 animate-enter">
-            {/* Verdict header */}
-            <div className="flex items-baseline justify-between gap-3">
-              <div className="flex items-baseline gap-2.5">
-                <span
-                  className="text-[17px] font-semibold"
-                  style={{ color: isRightAnswer ? 'var(--ok)' : 'var(--bad)' }}
-                >
-                  {isRightAnswer ? '回答正确' : userAns ? '回答有误' : '未作答'}
-                </span>
-                <span className="text-[13.5px] tabular-nums" style={{ color: 'var(--ink-secondary)' }}>
-                  正确答案 <strong style={{ color: 'var(--ok)' }}>{formatAnswer(q, q.answer)}</strong>
-                </span>
-              </div>
-              {prog && prog.attempts > 0 && (
-                <span className="text-[12px] tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
-                  已答 {prog.attempts} 次 · 对 {prog.correctCount}
-                </span>
+              ) : (
+                <div className="editorial-callout space-y-2 read-body whitespace-pre-line animate-enter">
+                  <div className="text-[13px] font-bold" style={{ color: 'var(--accent)' }}>教材参考要点</div>
+                  <div style={{ color: 'var(--ink-secondary)' }}>{highlightText(q.answer)}</div>
+                </div>
               )}
             </div>
+          ) : (
+            <div className="space-y-2.5">
+              {q.options.map((opt) => {
+                const selected = q.type === 'multi'
+                  ? (isRevealed ? userAns.includes(opt.key) : multiDraft.includes(opt.key))
+                  : userAns === opt.key
+                const isRightKey = q.answer.includes(opt.key)
 
-            {/* Core explanation prose */}
-            {(q.explanation || q.note) && (
-              <div className="space-y-1.5">
-                <div className="text-[12px] font-semibold tracking-wide" style={{ color: 'var(--muted)' }}>
-                  解题解析
+                let rowBg = 'var(--surface)'
+                let badgeBg = 'var(--surface-subtle)'
+                let badgeColor = 'var(--ink-secondary)'
+                let textColor = 'var(--ink)'
+                let shadow = '0 1px 8px -3px rgba(24,24,27,0.06)'
+                if (isRevealed) {
+                  if (isRightKey) {
+                    rowBg = 'var(--ok-soft)'
+                    badgeBg = '#16a34a'
+                    badgeColor = '#ffffff'
+                    shadow = 'none'
+                  } else if (selected && !isRightKey) {
+                    rowBg = 'var(--bad-soft)'
+                    badgeBg = '#dc2626'
+                    badgeColor = '#ffffff'
+                    shadow = 'none'
+                  } else {
+                    rowBg = 'transparent'
+                    textColor = 'var(--muted)'
+                    shadow = 'none'
+                  }
+                } else if (selected) {
+                  rowBg = 'var(--accent-soft)'
+                  badgeBg = 'var(--accent)'
+                  badgeColor = 'var(--accent-ink)'
+                  shadow = 'none'
+                }
+
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleSelectOption(opt.key)}
+                    className="w-full text-left px-4 py-3.5 rounded-2xl flex items-start gap-3 transition cursor-pointer active:scale-[0.99]"
+                    style={{ background: rowBg, boxShadow: shadow }}
+                  >
+                    <span
+                      className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[13px] font-bold mt-0.5 tabular-nums transition"
+                      style={{ background: badgeBg, color: badgeColor }}
+                    >
+                      {isRevealed && isRightKey ? (
+                        <Check size={15} strokeWidth={2.8} />
+                      ) : isRevealed && selected && !isRightKey ? (
+                        <X size={15} strokeWidth={2.8} />
+                      ) : (
+                        q.type === 'judge' ? (opt.key === 'T' ? '对' : '错') : opt.key
+                      )}
+                    </span>
+                    <span className="read-body flex-1 pt-[1px]" style={{ color: textColor }}>
+                      {opt.text}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {q.type === 'multi' && !isRevealed && config.mode === 'practice' && (
+            <button
+              type="button"
+              disabled={!multiDraft.length}
+              onClick={handleConfirmMulti}
+              className="btn-primary w-full h-12 text-[15px] mt-5"
+            >
+              确认答案{multiDraft.length ? `（已选 ${multiDraft.join('、')}）` : ''}
+            </button>
+          )}
+
+          {/* Crisp, scannable instant explanation + in-place points drawer trigger */}
+          {isRevealed && q.type !== 'essay' && (showExplainAfterAnswer || examSubmitted || !isRightAnswer) && (
+            <section className="mt-7 pt-5 hairline-t space-y-5 animate-enter">
+              {/* Punchy verdict row */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="text-[17px] font-bold"
+                    style={{ color: isRightAnswer ? 'var(--ok)' : 'var(--bad)' }}
+                  >
+                    {isRightAnswer ? (combo >= 3 ? `太稳了！${combo} 连对` : '回答正确！') : userAns ? '这题答错了' : '未作答'}
+                  </span>
+                  <span
+                    className="text-[12.5px] font-bold px-2.5 py-0.5 rounded-full tabular-nums"
+                    style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
+                  >
+                    答案 {formatAnswer(q, q.answer)}
+                  </span>
                 </div>
+              </div>
+
+              {/* Short readable takeaway with highlighted numbers */}
+              {(q.explanation || q.note) && (
                 <p className="read-body" style={{ color: 'var(--ink)' }}>
-                  {q.explanation}
+                  {highlightText(q.explanation || '')}
                   {q.note ? `（${q.note}）` : ''}
                 </p>
-              </div>
-            )}
+              )}
 
-            {/* Option-by-option breakdown (no nested rectangles!) */}
-            {analysisEntries.length > 0 && (
-              <div className="space-y-3">
-                <div className="text-[12px] font-semibold tracking-wide" style={{ color: 'var(--muted)' }}>
-                  逐项辨析 · 为什么其他选项不对
-                </div>
-                <div className="space-y-3 pl-0.5">
-                  {analysisEntries.map((entry) => (
-                    <div key={entry.key} className="flex items-start gap-3">
-                      <span
-                        className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold mt-1"
-                        style={{
-                          background: entry.isRight ? 'var(--ok-soft)' : 'var(--bad-soft)',
-                          color: entry.isRight ? 'var(--ok)' : 'var(--bad)',
-                        }}
-                      >
-                        {entry.label}
-                      </span>
-                      <p className="text-[14px] leading-[1.68] flex-1" style={{ color: 'var(--ink-secondary)' }}>
-                        <span className="font-semibold mr-1.5" style={{ color: entry.isRight ? 'var(--ok)' : 'var(--bad)' }}>
-                          {entry.isRight ? '正确' : '错误'}
+              {/* Option-by-option concise breakdown */}
+              {analysisEntries.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="text-[12px] font-bold tracking-wide" style={{ color: 'var(--muted)' }}>
+                    逐项辨析
+                  </div>
+                  <div className="space-y-2">
+                    {analysisEntries.map((entry) => (
+                      <div key={entry.key} className="flex items-start gap-2.5 text-[13.5px] leading-[1.6]">
+                        <span
+                          className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold mt-[2px]"
+                          style={{
+                            background: entry.isRight ? 'var(--ok-soft)' : 'var(--bad-soft)',
+                            color: entry.isRight ? 'var(--ok)' : 'var(--bad)',
+                          }}
+                        >
+                          {entry.label}
                         </span>
-                        {entry.reason.replace(/^(正确|错误|对|错|误)[。，、；：.\s]+/, '')}
-                      </p>
-                    </div>
-                  ))}
+                        <span className="flex-1" style={{ color: 'var(--ink-secondary)' }}>
+                          {highlightText(entry.reason)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Matched textbook knowledge point callout (left accent stripe only, zero 4-sided box) */}
-            {matchedPoint && (
-              <div className="editorial-callout space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>
-                    <BookOpen size={13.5} />
-                    对应教材知识点 · {matchedPoint.title}
-                  </span>
-                  <span className="text-[11.5px] tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
-                    p.{matchedPoint.page || q.page}
-                  </span>
+              {/* Matched textbook quote — opens IN-PLACE drawer so quiz progress is NEVER lost! */}
+              {matchedPoint && (
+                <div className="editorial-callout space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-bold" style={{ color: 'var(--accent)' }}>
+                      <BookOpen size={13.5} />
+                      {matchedPoint.title}
+                    </span>
+                    <span className="text-[11.5px] tabular-nums shrink-0" style={{ color: 'var(--muted)' }}>
+                      教材 p.{matchedPoint.page || q.page}
+                    </span>
+                  </div>
+                  <p className="text-[13.5px] leading-[1.68]" style={{ color: 'var(--ink-secondary)' }}>
+                    {highlightText(matchedPoint.quote)}
+                  </p>
+                  {section && (
+                    <button
+                      type="button"
+                      onClick={() => setPointsDrawerSec(section)}
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold pt-0.5 cursor-pointer hover:opacity-75"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      速览「{shortSectionTitle(section.title)}」全部重点（不离题）
+                      <ArrowRight size={14} />
+                    </button>
+                  )}
                 </div>
-                <p className="text-[14px] leading-[1.7]" style={{ color: 'var(--ink-secondary)' }}>
-                  {matchedPoint.quote}
-                </p>
-                {section && onOpenSectionPoints && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenSectionPoints(section.id)}
-                    className="inline-flex items-center gap-1 text-[13px] font-medium pt-0.5 cursor-pointer hover:opacity-75"
-                    style={{ color: 'var(--accent)' }}
-                  >
-                    查看「{shortSectionTitle(section.title)}」全部重点
-                    <ArrowRight size={14} />
-                  </button>
-                )}
-              </div>
-            )}
-          </section>
-        )}
+              )}
+            </section>
+          )}
 
-        {/* Inline borderless note editor */}
-        {noteOpen && (
-          <div className="mt-6 pt-5 hairline-t space-y-3 animate-enter">
-            <div className="text-[12.5px] font-medium" style={{ color: 'var(--muted)' }}>我的题目笔记（自动同步云端）</div>
-            <textarea
-              value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              rows={3}
-              placeholder="记录口诀、易错点或页码提示…"
-              className="clean-input w-full p-3.5 text-[14px] resize-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setNoteOpen(false)} className="btn-subtle h-8 px-4 text-[13px]">
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={() => { onSaveNote(q, noteDraft.trim()); setNoteOpen(false) }}
-                className="btn-primary h-8 px-4 text-[13px]"
-              >
-                保存
-              </button>
+          {/* Note editor */}
+          {noteOpen && (
+            <div className="mt-6 pt-5 hairline-t space-y-3 animate-enter">
+              <div className="text-[12.5px] font-medium" style={{ color: 'var(--muted)' }}>我的题目笔记（自动同步云端）</div>
+              <textarea
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                rows={3}
+                placeholder="记录口诀或易错点…"
+                className="clean-input w-full p-3.5 text-[14px] resize-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setNoteOpen(false)} className="btn-subtle h-8 px-4 text-[13px]">取消</button>
+                <button
+                  type="button"
+                  onClick={() => { onSaveNote(q, noteDraft.trim()); setNoteOpen(false) }}
+                  className="btn-primary h-8 px-4 text-[13px]"
+                >
+                  保存
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </main>
 
-      {/* Clean frosted bottom action bar */}
+      {/* Bottom sticky bar */}
       <footer className="fixed bottom-0 inset-x-0 z-30 glass-bar hairline-t safe-bottom">
         <div className="max-w-[740px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -540,7 +687,7 @@ export function QuizPlayer({
               type="button"
               disabled={idx === 0}
               onClick={() => setIdx((i) => Math.max(0, i - 1))}
-              className="btn-subtle h-10 px-4 flex items-center gap-1 text-[14px] disabled:opacity-40"
+              className="btn-subtle h-10 px-3.5 flex items-center gap-1 text-[14px] disabled:opacity-35"
             >
               <ChevronLeft size={17} /> 上一题
             </button>
@@ -552,28 +699,122 @@ export function QuizPlayer({
             ) : (
               <button
                 type="button"
-                disabled={idx === total - 1}
-                onClick={() => setIdx((i) => Math.min(total - 1, i + 1))}
-                className="btn-primary h-10 px-5 flex items-center gap-1 text-[14px]"
+                onClick={handleNextOrFinish}
+                className={`${isRevealed && isRightAnswer ? 'btn-ok' : 'btn-primary'} h-10 px-5 flex items-center gap-1 text-[14px]`}
               >
-                下一题 <ChevronRight size={17} />
+                {idx === total - 1 && config.mode === 'practice' ? '完成本组' : '下一题'} <ChevronRight size={17} />
               </button>
             )}
           </div>
         </div>
       </footer>
 
-      {/* Clean answer sheet drawer */}
+      {/* IN-PLACE Section Key-Points Bottom Sheet Drawer (preserves exact quiz progress!) */}
+      {pointsDrawerSec && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
+          onClick={() => setPointsDrawerSec(null)}
+        >
+          <div
+            className="w-full sm:max-w-[560px] max-h-[86dvh] flex flex-col rounded-t-3xl sm:rounded-3xl animate-sheet overflow-hidden"
+            style={{ background: 'var(--bg)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drawer handle & header */}
+            <div className="px-5 pt-3 pb-3 hairline-b shrink-0" style={{ background: 'var(--bg)' }}>
+              <div className="w-10 h-1 rounded-full mx-auto mb-3 sm:hidden" style={{ background: 'var(--line-strong)' }} />
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11.5px] font-semibold" style={{ color: 'var(--accent)' }}>
+                    本节重点速览 · p.{pointsDrawerSec.startPage}-{pointsDrawerSec.endPage}
+                  </div>
+                  <h3 className="text-[17px] font-bold truncate mt-0.5">
+                    {shortSectionTitle(pointsDrawerSec.title)}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPointsDrawerSec(null)}
+                  aria-label="关闭重点速览"
+                  className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer shrink-0"
+                  style={{ background: 'var(--surface-subtle)' }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable highlighted bite-sized content */}
+            <div className="overflow-y-auto overflow-x-hidden px-5 py-4 space-y-5 flex-1">
+              {pointsDrawerSec.numbers.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: 'var(--warn)' }}>
+                    <Hash size={13.5} /> 关键数字与期限
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {pointsDrawerSec.numbers.map((num, i) => (
+                      <div key={i} className="soft-panel min-w-0 px-3 py-2.5 text-[13px]">
+                        <div style={{ color: 'var(--muted)' }} className="text-[11.5px] break-words [overflow-wrap:anywhere]">{num.item}</div>
+                        <div className="font-bold tabular-nums mt-0.5 break-words [overflow-wrap:anywhere]" style={{ color: 'var(--warn)' }}>{num.value}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {pointsDrawerSec.keyPoints.map((kp, i) => (
+                <div key={i} className="space-y-2">
+                  <h4 className="text-[14.5px] font-bold">{kp.title}</h4>
+                  <ul className="space-y-1.5 text-[13.5px] leading-[1.68]" style={{ color: 'var(--ink-secondary)' }}>
+                    {kp.points.flatMap((pt) => splitBiteBullets(pt)).map((line, j) => (
+                      <li key={j} className="flex items-start gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full shrink-0 mt-[9px]" style={{ background: 'var(--accent)', opacity: 0.6 }} />
+                        <span>{highlightText(line)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+
+              {pointsDrawerSec.pitfalls.length > 0 && (
+                <div className="editorial-callout-bad space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[12px] font-bold" style={{ color: 'var(--bad)' }}>
+                    <AlertTriangle size={13} /> 易错避坑
+                  </div>
+                  <ul className="space-y-1 text-[13px] leading-relaxed" style={{ color: 'var(--ink)' }}>
+                    {pointsDrawerSec.pitfalls.map((p, i) => (
+                      <li key={i}>• {highlightText(p)}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {/* Big sticky return button */}
+            <div className="px-5 py-3 hairline-t safe-bottom shrink-0" style={{ background: 'var(--bg)' }}>
+              <button
+                type="button"
+                onClick={() => setPointsDrawerSec(null)}
+                className="btn-primary w-full h-11 text-[14.5px]"
+              >
+                收起 · 继续刷第 {idx + 1} / {total} 题
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Answer sheet modal */}
       {sheetOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35 p-0 sm:p-4" onClick={() => setSheetOpen(false)}>
           <div
-            className="w-full sm:max-w-[460px] max-h-[82dvh] flex flex-col rounded-t-3xl sm:rounded-2xl p-6 safe-bottom animate-enter"
+            className="w-full sm:max-w-[460px] max-h-[82dvh] flex flex-col rounded-t-3xl sm:rounded-3xl p-6 safe-bottom animate-sheet"
             style={{ background: 'var(--bg)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-[16px] font-semibold">答题卡</h3>
+                <h3 className="text-[16px] font-bold">答题卡</h3>
                 <p className="text-[12px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
                   已作答 {answeredCount} / {total} 题
                 </p>
@@ -608,7 +849,7 @@ export function QuizPlayer({
                     key={item.id}
                     type="button"
                     onClick={() => { setIdx(i); setSheetOpen(false) }}
-                    className="h-10 rounded-full text-[13px] font-medium tabular-nums cursor-pointer"
+                    className="h-10 rounded-full text-[13px] font-semibold tabular-nums cursor-pointer"
                     style={{
                       background: bg,
                       color: col,

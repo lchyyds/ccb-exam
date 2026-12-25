@@ -14,12 +14,23 @@ import type {
   UserPrefs,
 } from './types'
 import { shuffle, todayKey } from './utils'
+import {
+  addCardXp,
+  getCardXp,
+  getDailyGoal,
+  getSoundEnabled,
+  loadActiveQuiz,
+  saveActiveQuiz,
+  setDailyGoal,
+  setSoundEnabled,
+  type SavedQuizSession,
+} from './feedback'
 import { LoginView } from './components/LoginView'
 import { QuizPlayer, type QuizSessionConfig } from './components/QuizPlayer'
 import { HomePage } from './pages/HomePage'
 import { PracticePage } from './pages/PracticePage'
 import { PointsPage } from './pages/PointsPage'
-import { MemoryPage } from './pages/MemoryPage'
+import { MemoryPage, type MemTab } from './pages/MemoryPage'
 import { ProfilePage } from './pages/ProfilePage'
 
 type TabKey = 'home' | 'practice' | 'points' | 'memory' | 'profile'
@@ -55,7 +66,13 @@ export function App() {
     }
   }
   const [focusSectionId, setFocusSectionId] = useState<string | null>(null)
+  const [pointsViewMode, setPointsViewMode] = useState<'swipe' | 'browse'>('swipe')
+  const [memoryInitialTab, setMemoryInitialTab] = useState<MemTab>('numbers')
   const [quiz, setQuiz] = useState<QuizSessionConfig | null>(null)
+  const [savedQuiz, setSavedQuiz] = useState<SavedQuizSession | null>(null)
+  const [soundOn, setSoundOn] = useState<boolean>(getSoundEnabled)
+  const [dailyGoal, setDailyGoalState] = useState<number>(getDailyGoal)
+  const [cardXpToday, setCardXpToday] = useState<number>(() => getCardXp(todayKey()))
 
   // Apply theme & font scale on document root
   useEffect(() => {
@@ -92,6 +109,7 @@ export function App() {
       if (targetId) {
         const bData = await api.getBook(targetId)
         setBook(bData)
+        setSavedQuiz(loadActiveQuiz(bData.id))
       }
     } catch (e) {
       setLoadErr(e instanceof ApiError ? e.message : '加载教材失败，请检查网络连接')
@@ -124,10 +142,65 @@ export function App() {
 
   const handleLogout = async () => {
     await api.logout().catch(() => {})
+    saveActiveQuiz(null)
+    setSavedQuiz(null)
     setUser(null)
     setBook(null)
     setQuiz(null)
     setTab('home')
+  }
+
+  const handleToggleSound = () => {
+    setSoundOn((prev) => {
+      const next = !prev
+      setSoundEnabled(next)
+      return next
+    })
+  }
+
+  const handleChangeDailyGoal = (goal: number) => {
+    setDailyGoalState(goal)
+    setDailyGoal(goal)
+  }
+
+  const handleCardXp = (delta: number) => {
+    const next = addCardXp(todayKey(), delta)
+    setCardXpToday(next)
+  }
+
+  const handlePersistSession = (s: SavedQuizSession) => {
+    saveActiveQuiz(s)
+    setSavedQuiz(s)
+  }
+
+  const handleFinishClearSession = () => {
+    saveActiveQuiz(null)
+    setSavedQuiz(null)
+  }
+
+  const handleDiscardSavedQuiz = () => {
+    saveActiveQuiz(null)
+    setSavedQuiz(null)
+  }
+
+  const handleResumeQuiz = () => {
+    if (!book || !savedQuiz) return
+    const qMap = new Map(book.questions.map((q) => [q.id, q]))
+    const qs = savedQuiz.questionIds.map((id) => qMap.get(id)).filter((q): q is Question => Boolean(q))
+    if (!qs.length) {
+      handleDiscardSavedQuiz()
+      return
+    }
+    setQuiz({
+      mode: savedQuiz.mode,
+      title: savedQuiz.title,
+      questions: qs,
+      startIndex: Math.min(Math.max(0, savedQuiz.idx), qs.length - 1),
+      durationSec: savedQuiz.durationSec,
+      initialAnswers: savedQuiz.answers,
+      initialRevealed: savedQuiz.revealed,
+      initialElapsed: savedQuiz.elapsed,
+    })
   }
 
   const handleUpdatePrefs = (patch: Partial<UserPrefs>) => {
@@ -142,6 +215,7 @@ export function App() {
     const bData = await api.getBook(id)
     setBook(bData)
     setFocusSectionId(null)
+    setSavedQuiz(loadActiveQuiz(bData.id))
     handleUpdatePrefs({ activeBookId: id })
   }
 
@@ -300,6 +374,7 @@ export function App() {
     })
     setEvents((prev) => prev.filter((e) => e.bookId !== book.id))
     setMocks((prev) => prev.filter((m) => m.bookId !== book.id))
+    handleFinishClearSession()
   }
 
   const handleExportBackup = () => {
@@ -313,27 +388,29 @@ export function App() {
     URL.revokeObjectURL(url)
   }
 
-  const handleStartQuick = (kind: 'continue' | 'wrong' | 'random' | 'mock') => {
+  const handleStartQuick = (kind: 'sprint' | 'wrong' | 'mock') => {
     if (!book) return
-    if (kind === 'continue') {
-      const firstTodoIdx = book.questions.findIndex((q) => !progressMap[`${book.id}::${q.id}`]?.attempts)
-      setQuiz({
-        mode: 'practice',
-        title: '顺序刷题',
-        questions: book.questions,
-        startIndex: firstTodoIdx >= 0 ? firstTodoIdx : 0,
-      })
+    if (kind === 'sprint') {
+      const wrongs = shuffle(book.questions.filter((q) => q.type !== 'essay' && progressMap[`${book.id}::${q.id}`]?.inWrongbook)).slice(0, 4)
+      const picked = new Set(wrongs.map((q) => q.id))
+      const coreIds = new Set(book.sections.filter((s) => s.importance === 3).map((s) => s.id))
+      const coreTodo = shuffle(
+        book.questions.filter(
+          (q) => q.type !== 'essay' && coreIds.has(q.sectionId) && !picked.has(q.id) && !progressMap[`${book.id}::${q.id}`]?.attempts,
+        ),
+      ).slice(0, 10 - wrongs.length)
+      coreTodo.forEach((q) => picked.add(q.id))
+      const rest = shuffle(book.questions.filter((q) => q.type !== 'essay' && !picked.has(q.id))).slice(0, Math.max(0, 10 - picked.size))
+      const pool = shuffle([...wrongs, ...coreTodo, ...rest]).slice(0, 10)
+      setQuiz({ mode: 'practice', title: '智能快刷 10 题', questions: pool })
     } else if (kind === 'wrong') {
       const wr = book.questions.filter((q) => progressMap[`${book.id}::${q.id}`]?.inWrongbook)
-      if (wr.length) setQuiz({ mode: 'practice', title: '错题本重练', questions: wr })
-    } else if (kind === 'random') {
-      const pool = shuffle(book.questions.filter((q) => q.type !== 'essay')).slice(0, 20)
-      setQuiz({ mode: 'practice', title: '随机抽练 20 题', questions: pool })
+      if (wr.length) setQuiz({ mode: 'practice', title: '错题消灭战', questions: wr })
     } else if (kind === 'mock') {
       const obj = book.questions.filter((q) => q.type !== 'essay')
       const pick = (t: 'single' | 'multi' | 'judge', n: number) => shuffle(obj.filter((q) => q.type === t)).slice(0, n)
       const qs = [...pick('single', 17), ...pick('multi', 17), ...pick('judge', 16)]
-      setQuiz({ mode: 'exam', title: '全真模拟 · 50题', questions: qs, durationSec: 45 * 60 })
+      setQuiz({ mode: 'exam', title: '限时模拟考 · 50题', questions: qs, durationSec: 45 * 60 })
     }
   }
 
@@ -373,19 +450,17 @@ export function App() {
         sectionMap={sectionMap}
         progressMap={progressMap}
         bookId={book.id}
-        autoNext={prefs.autoNext ?? true}
+        soundOn={soundOn}
         showExplainAfterAnswer={prefs.showExplainAfterAnswer ?? true}
+        onToggleSound={handleToggleSound}
+        onPersistSession={handlePersistSession}
+        onFinishClearSession={handleFinishClearSession}
         onExit={() => setQuiz(null)}
         onAnswer={handleAnswer}
         onToggleFavorite={handleToggleFavorite}
         onSaveNote={handleSaveNote}
         onSubmitExam={handleSubmitExam}
-        onRetryWrongs={(wrongs) => setQuiz({ mode: 'practice', title: '模拟考错题重练', questions: wrongs })}
-        onOpenSectionPoints={(sid) => {
-          setQuiz(null)
-          setFocusSectionId(sid)
-          setTab('points')
-        }}
+        onRetryWrongs={(wrongs) => setQuiz({ mode: 'practice', title: '错题消灭战', questions: wrongs })}
       />
     )
   }
@@ -420,7 +495,10 @@ export function App() {
                 <button
                   key={it.key}
                   type="button"
-                  onClick={() => setTab(it.key)}
+                  onClick={() => {
+                  if (it.key === 'points') setFocusSectionId(null)
+                  setTab(it.key)
+                }}
                   className="h-9 px-3.5 rounded-xl text-[14px] font-medium flex items-center gap-1.5 cursor-pointer transition"
                   style={{
                     background: active ? 'var(--accent-soft)' : 'transparent',
@@ -449,33 +527,60 @@ export function App() {
             progressMap={progressMap}
             sectionProgress={sectionProgress}
             events={events}
+            savedQuiz={savedQuiz}
+            dailyGoal={dailyGoal}
+            cardXpToday={cardXpToday}
             onSelectBook={handleSelectBook}
+            onResumeQuiz={handleResumeQuiz}
+            onDiscardSavedQuiz={handleDiscardSavedQuiz}
             onStartQuick={handleStartQuick}
-            onGoTab={setTab}
-            onOpenSectionPoints={(sid) => {
-              setFocusSectionId(sid)
+            onOpenPointsSwipe={(sid) => {
+              setFocusSectionId(sid || null)
+              setPointsViewMode('swipe')
               setTab('points')
+            }}
+            onOpenMemoryNumbers={() => {
+              setMemoryInitialTab('numbers')
+              setTab('memory')
+            }}
+            onOpenChapter={(sectionIds, title) => {
+              const qs = book.questions.filter((q) => sectionIds.includes(q.sectionId))
+              if (qs.length) setQuiz({ mode: 'practice', title, questions: qs })
+            }}
+            onGoTab={(t) => {
+              if (t === 'points') setFocusSectionId(null)
+              setTab(t)
             }}
           />
         )}
         {tab === 'practice' && (
-          <PracticePage book={book} progressMap={progressMap} onStartQuiz={setQuiz} />
+          <PracticePage
+            book={book}
+            progressMap={progressMap}
+            savedQuiz={savedQuiz}
+            onResumeQuiz={handleResumeQuiz}
+            onStartQuiz={setQuiz}
+          />
         )}
         {tab === 'points' && (
           <PointsPage
             book={book}
             sectionProgress={sectionProgress}
             initialSectionId={focusSectionId}
+            initialViewMode={pointsViewMode}
+            soundOn={soundOn}
             onToggleMastered={handleToggleMastered}
             onPracticeSection={(sid, title) => {
               const qs = book.questions.filter((q) => q.sectionId === sid)
               if (qs.length) setQuiz({ mode: 'practice', title, questions: qs })
             }}
+            onCardXp={handleCardXp}
           />
         )}
         {tab === 'memory' && (
           <MemoryPage
             book={book}
+            initialTab={memoryInitialTab}
             onOpenQuestion={(q) => setQuiz({ mode: 'practice', title: '搜索题目详情', questions: [q] })}
           />
         )}
@@ -486,6 +591,10 @@ export function App() {
             progressMap={progressMap}
             mocks={mocks}
             prefs={prefs}
+            soundOn={soundOn}
+            dailyGoal={dailyGoal}
+            onToggleSound={handleToggleSound}
+            onChangeDailyGoal={handleChangeDailyGoal}
             onUpdatePrefs={handleUpdatePrefs}
             onPracticeList={(title, qs) => setQuiz({ mode: 'practice', title, questions: qs })}
             onRemoveWrong={handleRemoveWrong}
@@ -507,7 +616,10 @@ export function App() {
               <button
                 key={it.key}
                 type="button"
-                onClick={() => setTab(it.key)}
+                onClick={() => {
+                  if (it.key === 'points') setFocusSectionId(null)
+                  setTab(it.key)
+                }}
                 className="flex flex-col items-center justify-center gap-0.5 cursor-pointer"
                 style={{ color: active ? 'var(--accent)' : 'var(--muted)' }}
               >

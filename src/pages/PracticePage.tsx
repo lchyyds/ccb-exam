@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, Play, Star, Timer } from 'lucide-react'
 import type { BookData, Question, QuestionProgress, QuestionType } from '../types'
+import type { SavedQuizSession } from '../feedback'
 import { shortChapterTitle, shortSectionTitle, shuffle } from '../utils'
 import type { QuizSessionConfig } from '../components/QuizPlayer'
 
@@ -9,10 +10,14 @@ type FilterMode = 'all' | 'todo' | 'wrong' | 'fav' | 'single' | 'multi' | 'judge
 export function PracticePage({
   book,
   progressMap,
+  savedQuiz,
+  onResumeQuiz,
   onStartQuiz,
 }: {
   book: BookData
   progressMap: Record<string, QuestionProgress>
+  savedQuiz: SavedQuizSession | null
+  onResumeQuiz: () => void
   onStartQuiz: (cfg: QuizSessionConfig) => void
 }) {
   const [filter, setFilter] = useState<FilterMode>('all')
@@ -123,6 +128,24 @@ export function PracticePage({
           </button>
         ))}
       </div>
+
+      {savedQuiz && (
+        <button
+          type="button"
+          onClick={onResumeQuiz}
+          className="w-full tile-soft px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="text-[12px] font-bold" style={{ color: 'var(--accent)' }}>继续上次刷题</div>
+            <div className="text-[14.5px] font-semibold truncate mt-0.5">
+              {savedQuiz.title} · 第 {savedQuiz.idx + 1}/{savedQuiz.questionIds.length} 题
+            </div>
+          </div>
+          <span className="btn-primary h-9 px-4 text-[13px] inline-flex items-center gap-1 shrink-0">
+            <Play size={13} fill="currentColor" /> 继续
+          </span>
+        </button>
+      )}
 
       {filteredTotal > 0 && (
         <button

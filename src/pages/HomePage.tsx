@@ -4,12 +4,16 @@ import {
   ChevronRight,
   Flame,
   Hash,
-  RotateCcw,
+  Play,
+  Sparkles,
   Star,
   Timer,
+  Trophy,
+  Zap,
 } from 'lucide-react'
 import type { BookData, BookMeta, QuestionProgress, SectionProgress, StudyEvent } from '../types'
-import { calcStreak, shortChapterTitle, shortSectionTitle, todayKey } from '../utils'
+import type { SavedQuizSession } from '../feedback'
+import { calcStreak, shortChapterTitle, todayKey } from '../utils'
 
 export function HomePage({
   book,
@@ -17,291 +21,347 @@ export function HomePage({
   progressMap,
   sectionProgress,
   events,
+  savedQuiz,
+  dailyGoal,
+  cardXpToday,
   onSelectBook,
+  onResumeQuiz,
+  onDiscardSavedQuiz,
   onStartQuick,
+  onOpenPointsSwipe,
+  onOpenMemoryNumbers,
+  onOpenChapter,
   onGoTab,
-  onOpenSectionPoints,
 }: {
   book: BookData
   books: BookMeta[]
   progressMap: Record<string, QuestionProgress>
   sectionProgress: Record<string, SectionProgress>
   events: StudyEvent[]
+  savedQuiz: SavedQuizSession | null
+  dailyGoal: number
+  cardXpToday: number
   onSelectBook: (id: string) => void
-  onStartQuick: (kind: 'continue' | 'wrong' | 'random' | 'mock') => void
+  onResumeQuiz: () => void
+  onDiscardSavedQuiz: () => void
+  onStartQuick: (kind: 'sprint' | 'wrong' | 'mock') => void
+  onOpenPointsSwipe: (sectionId?: string) => void
+  onOpenMemoryNumbers: () => void
+  onOpenChapter: (sectionIds: string[], title: string) => void
   onGoTab: (tab: 'home' | 'practice' | 'points' | 'memory' | 'profile') => void
-  onOpenSectionPoints: (sectionId: string) => void
 }) {
   const totalQ = book.questions.length
-  const totalS = book.sections.length
   const totalNumbers = book.sections.reduce((acc, s) => acc + s.numbers.length, 0)
 
   let answeredQ = 0
-  let correctQ = 0
+  let correctAttempts = 0
   let totalAttempts = 0
   let wrongCount = 0
-  let favCount = 0
 
   for (const q of book.questions) {
     const p = progressMap[`${book.id}::${q.id}`]
     if (!p) continue
     if (p.attempts > 0) answeredQ += 1
     totalAttempts += p.attempts
-    correctQ += p.correctCount
+    correctAttempts += p.correctCount
     if (p.inWrongbook) wrongCount += 1
-    if (p.favorited) favCount += 1
   }
 
-  let masteredS = 0
-  for (const s of book.sections) {
-    if (sectionProgress[`${book.id}::${s.id}`]?.mastered) masteredS += 1
-  }
-
-  const pct = totalQ > 0 ? Math.round((answeredQ / totalQ) * 100) : 0
-  const accuracy = totalAttempts > 0 ? Math.round((correctQ / totalAttempts) * 100) : 0
+  const masteredS = book.sections.filter((s) => sectionProgress[`${book.id}::${s.id}`]?.mastered).length
+  const overallPct = totalQ > 0 ? Math.round((answeredQ / totalQ) * 100) : 0
+  const accuracy = totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 0
   const today = todayKey()
   const todayCount = events.find((e) => e.bookId === book.id && e.day === today)?.count || 0
+  const todayCorrect = events.find((e) => e.bookId === book.id && e.day === today)?.correct || 0
+  const todayXp = todayCorrect * 10 + (todayCount - todayCorrect) * 2 + cardXpToday
+  const goalPct = Math.min(100, Math.round((todayCount / Math.max(dailyGoal, 1)) * 100))
   const streak = calcStreak(events.filter((e) => e.bookId === book.id))
 
-  const chapterStats = book.parts.flatMap((part) =>
+  const chapters = book.parts.flatMap((part) =>
     part.chapters.map((ch) => {
       const chQs = book.questions.filter((q) => ch.sectionIds.includes(q.sectionId))
-      let att = 0
-      let cor = 0
       let done = 0
+      let wr = 0
       for (const q of chQs) {
         const p = progressMap[`${book.id}::${q.id}`]
-        if (!p) continue
-        if (p.attempts > 0) done += 1
-        att += p.attempts
-        cor += p.correctCount
+        if (p?.attempts) done += 1
+        if (p?.inWrongbook) wr += 1
       }
+      const isCore = ch.sectionIds.some((id) => book.sections.find((s) => s.id === id)?.importance === 3)
       return {
         ...ch,
         done,
-        acc: att > 0 ? Math.round((cor / att) * 100) : null,
-        share: totalQ > 0 ? Math.round((ch.questionCount / totalQ) * 100) : 0,
+        wr,
+        pct: ch.questionCount > 0 ? Math.round((done / ch.questionCount) * 100) : 0,
+        isCore,
       }
     }),
   )
 
-  const coreSections = book.sections
-    .filter((s) => s.importance === 3)
-    .sort((a, b) => b.questionCount - a.questionCount)
-    .slice(0, 6)
-
-  const nextUnattempted = book.questions.find((q) => !progressMap[`${book.id}::${q.id}`]?.attempts)
-  const nextSecTitle = nextUnattempted
-    ? shortSectionTitle(book.sections.find((s) => s.id === nextUnattempted.sectionId)?.title || '')
-    : '已刷完一轮，可重练错题'
-
-  const radius = 38
-  const circ = 2 * Math.PI * radius
-  const dashOffset = circ * (1 - pct / 100)
-
   return (
-    <div className="space-y-9 animate-enter">
-      {/* Editorial title */}
-      <header className="flex items-start justify-between gap-4">
+    <div className="space-y-6 animate-enter">
+      {/* Friendly top greeting + live Streak / XP pills */}
+      <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.03em] leading-tight">
-            {book.title}
-          </h1>
-          <p className="text-[13.5px] mt-1.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-            {book.parts.length} 篇 · {chapterStats.length} 章 · {totalS} 节 · {totalQ} 道题 · 含逐项解析与原书知识点
+          <div className="flex items-center gap-2">
+            <h1 className="text-[26px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight">
+              {book.title}
+            </h1>
+            {books.length > 1 && (
+              <select
+                value={book.id}
+                onChange={(e) => onSelectBook(e.target.value)}
+                className="clean-input h-8 px-2.5 text-[12.5px] font-medium cursor-pointer"
+              >
+                {books.map((b) => (
+                  <option key={b.id} value={b.id}>{b.shortTag}</option>
+                ))}
+              </select>
+            )}
+          </div>
+          <p className="text-[13px] mt-1" style={{ color: 'var(--muted)' }}>
+            {todayCount >= dailyGoal
+              ? '今日目标已达成，太稳了！再刷几题拉开差距'
+              : `再刷 ${dailyGoal - todayCount} 题完成今日小目标`}
           </p>
         </div>
 
-        {books.length > 1 && (
-          <select
-            value={book.id}
-            onChange={(e) => onSelectBook(e.target.value)}
-            className="clean-input h-9 px-3 text-[13px] font-medium cursor-pointer shrink-0"
+        <div className="flex items-center gap-2 shrink-0 pt-1">
+          <span
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[13px] font-bold tabular-nums"
+            style={{ background: 'var(--warn-soft)', color: 'var(--flame)' }}
           >
-            {books.map((b) => (
-              <option key={b.id} value={b.id}>{b.shortTag}</option>
-            ))}
-          </select>
-        )}
+            <Flame size={14} fill="currentColor" /> {streak}
+          </span>
+          <span
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[13px] font-bold tabular-nums"
+            style={{ background: 'var(--violet-soft)', color: 'var(--violet)' }}
+          >
+            <Zap size={13} fill="currentColor" /> {todayXp}
+          </span>
+        </div>
       </header>
 
-      {/* Open progress overview (no boxed border!) */}
-      <section className="pb-8 hairline-b space-y-6">
-        <div className="flex items-center gap-6">
-          <div className="relative w-24 h-24 shrink-0">
-            <svg viewBox="0 0 96 96" className="w-full h-full -rotate-90">
-              <circle cx="48" cy="48" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth="7" />
-              <circle
-                cx="48"
-                cy="48"
-                r={radius}
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={circ}
-                strokeDashoffset={dashOffset}
-                className="transition-all duration-500"
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-[22px] font-semibold tabular-nums leading-none">{pct}%</span>
-              <span className="text-[11px] mt-1" style={{ color: 'var(--muted)' }}>进度</span>
+      {/* Hero action card: resumes unfinished quiz OR starts a punchy 10-question sprint */}
+      {savedQuiz ? (
+        <section className="hero-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold opacity-90 bg-white/15 px-2.5 py-0.5 rounded-full">
+                上次未完成 · 自动存档
+              </span>
+              <h2 className="text-[20px] sm:text-[22px] font-bold mt-2.5 truncate">
+                {savedQuiz.title}
+              </h2>
+              <p className="text-[13.5px] opacity-85 mt-1 tabular-nums">
+                停在第 {savedQuiz.idx + 1} / {savedQuiz.questionIds.length} 题 · 已答 {Object.keys(savedQuiz.answers).length} 题
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onDiscardSavedQuiz}
+              className="text-[12px] opacity-70 hover:opacity-100 cursor-pointer shrink-0 pt-1"
+            >
+              放弃
+            </button>
+          </div>
+
+          <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-white transition-all duration-300"
+              style={{ width: `${Math.round((Object.keys(savedQuiz.answers).length / savedQuiz.questionIds.length) * 100)}%` }}
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onResumeQuiz}
+              className="flex-1 h-12 rounded-full bg-white text-[#1a43a8] font-bold text-[15px] flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.985] transition"
+            >
+              <Play size={16} fill="currentColor" /> 继续刷第 {savedQuiz.idx + 1} 题
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartQuick('sprint')}
+              className="h-12 px-4 rounded-full bg-white/15 hover:bg-white/22 text-white font-semibold text-[13.5px] cursor-pointer transition shrink-0"
+            >
+              快刷10题
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="hero-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold bg-white/15 px-2.5 py-0.5 rounded-full">
+                今日目标 · {todayCount}/{dailyGoal} 题
+              </span>
+              <h2 className="text-[21px] sm:text-[23px] font-bold mt-2.5 tracking-tight">
+                {goalPct >= 100 ? '加练一组，冲刺高分' : '来一组 5 分钟快刷'}
+              </h2>
+              <p className="text-[13.5px] opacity-85 mt-1">
+                智能混排：优先抽错题与高频必考题
+              </p>
+            </div>
+            <div className="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+              {goalPct >= 100 ? <Trophy size={28} /> : <Zap size={28} fill="currentColor" />}
             </div>
           </div>
 
-          <div className="flex-1 grid grid-cols-2 gap-y-4 gap-x-4">
-            <div>
-              <div className="text-[12px]" style={{ color: 'var(--muted)' }}>已做题目</div>
-              <div className="text-[20px] font-semibold tabular-nums mt-0.5 leading-none">
-                {answeredQ}<span className="text-[12.5px] font-normal ml-0.5" style={{ color: 'var(--muted)' }}>/{totalQ}</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-[12px]" style={{ color: 'var(--muted)' }}>正确率</div>
-              <div
-                className="text-[20px] font-semibold tabular-nums mt-0.5 leading-none"
-                style={{ color: totalAttempts > 0 ? (accuracy >= 80 ? 'var(--ok)' : accuracy >= 60 ? 'var(--warn)' : 'var(--bad)') : 'var(--ink)' }}
-              >
-                {totalAttempts > 0 ? `${accuracy}%` : '—'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[12px]" style={{ color: 'var(--muted)' }}>已掌握章节</div>
-              <div className="text-[20px] font-semibold tabular-nums mt-0.5 leading-none">
-                {masteredS}<span className="text-[12.5px] font-normal ml-0.5" style={{ color: 'var(--muted)' }}>/{totalS}</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-[12px]" style={{ color: 'var(--muted)' }}>今日刷题</div>
-              <div className="text-[20px] font-semibold tabular-nums mt-0.5 leading-none flex items-center gap-1.5">
-                {todayCount}
-                {streak > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-[11px] font-medium" style={{ color: 'var(--warn)' }}>
-                    <Flame size={12} />{streak}天
-                  </span>
-                )}
-              </div>
-            </div>
+          <div className="h-2 rounded-full bg-white/20 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-white transition-all duration-500"
+              style={{ width: `${goalPct}%` }}
+            />
           </div>
-        </div>
+
+          <button
+            type="button"
+            onClick={() => onStartQuick('sprint')}
+            className="w-full h-12 rounded-full bg-white text-[#1a43a8] font-bold text-[15px] flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.985] transition"
+          >
+            开始快刷 10 题 <ArrowRight size={17} />
+          </button>
+        </section>
+      )}
+
+      {/* 4 playful bite-sized mode tiles */}
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => onOpenPointsSwipe()}
+          className="tile-soft p-4 text-left cursor-pointer"
+        >
+          <span
+            className="w-9 h-9 rounded-xl flex items-center justify-center"
+            style={{ background: 'var(--violet-soft)', color: 'var(--violet)' }}
+          >
+            <Sparkles size={19} />
+          </span>
+          <div className="text-[14.5px] font-bold mt-3">卡片刷重点</div>
+          <div className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
+            像刷短视频一样记
+          </div>
+        </button>
 
         <button
           type="button"
-          onClick={() => onStartQuick('continue')}
-          className="btn-primary w-full sm:w-auto sm:min-w-[260px] h-12 px-6 flex items-center justify-between gap-4 text-[14.5px]"
+          onClick={onOpenMemoryNumbers}
+          className="tile-soft p-4 text-left cursor-pointer"
         >
-          <span className="truncate">继续刷题 · {nextSecTitle}</span>
-          <ArrowRight size={17} className="shrink-0" />
+          <span
+            className="w-9 h-9 rounded-xl flex items-center justify-center"
+            style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}
+          >
+            <Hash size={19} />
+          </span>
+          <div className="text-[14.5px] font-bold mt-3">遮挡猜数字</div>
+          <div className="text-[12px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
+            {totalNumbers} 条高频阈值
+          </div>
+        </button>
+
+        <button
+          type="button"
+          disabled={wrongCount === 0}
+          onClick={() => onStartQuick('wrong')}
+          className="tile-soft p-4 text-left cursor-pointer disabled:opacity-50"
+        >
+          <span
+            className="w-9 h-9 rounded-xl flex items-center justify-center"
+            style={{ background: 'var(--bad-soft)', color: 'var(--bad)' }}
+          >
+            <AlertCircle size={19} />
+          </span>
+          <div className="text-[14.5px] font-bold mt-3">错题消灭战</div>
+          <div className="text-[12px] mt-0.5 tabular-nums" style={{ color: 'var(--muted)' }}>
+            {wrongCount > 0 ? `还剩 ${wrongCount} 题` : '已清空，很稳'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onStartQuick('mock')}
+          className="tile-soft p-4 text-left cursor-pointer"
+        >
+          <span
+            className="w-9 h-9 rounded-xl flex items-center justify-center"
+            style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <Timer size={19} />
+          </span>
+          <div className="text-[14.5px] font-bold mt-3">限时模拟考</div>
+          <div className="text-[12px] mt-0.5" style={{ color: 'var(--muted)' }}>
+            50 题真题配比
+          </div>
         </button>
       </section>
 
-      {/* 4 Quick shortcuts - clean borderless tonal tiles */}
-      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          { label: '错题重练', sub: `待攻克 ${wrongCount} 题`, icon: AlertCircle, color: 'var(--bad)', onClick: () => onStartQuick('wrong'), disabled: wrongCount === 0 },
-          { label: '全真模拟', sub: '限时自测 50 题', icon: Timer, color: 'var(--accent)', onClick: () => onStartQuick('mock'), disabled: false },
-          { label: '数字速记', sub: `${totalNumbers} 条阈值`, icon: Hash, color: 'var(--warn)', onClick: () => onGoTab('memory'), disabled: false },
-          { label: '随机抽练', sub: `20 题 · 收藏 ${favCount}`, icon: RotateCcw, color: 'var(--ok)', onClick: () => onStartQuick('random'), disabled: false },
-        ].map((item) => {
-          const Icon = item.icon
-          return (
-            <button
-              key={item.label}
-              type="button"
-              disabled={item.disabled}
-              onClick={item.onClick}
-              className="soft-panel px-4 py-3.5 text-left transition cursor-pointer hover:opacity-85 disabled:opacity-45"
-            >
-              <Icon size={18} style={{ color: item.color }} />
-              <div className="text-[14.5px] font-semibold mt-2.5">{item.label}</div>
-              <div className="text-[12px] tabular-nums mt-0.5" style={{ color: 'var(--muted)' }}>
-                {item.sub}
-              </div>
-            </button>
-          )
-        })}
+      {/* Compact global stats bar */}
+      <section className="grid grid-cols-3 gap-2 text-center soft-panel py-3.5 px-2">
+        <div>
+          <div className="text-[19px] font-bold tabular-nums leading-none">{overallPct}%</div>
+          <div className="text-[11.5px] mt-1 tabular-nums" style={{ color: 'var(--muted)' }}>已做 {answeredQ}/{totalQ}</div>
+        </div>
+        <div>
+          <div
+            className="text-[19px] font-bold tabular-nums leading-none"
+            style={{ color: totalAttempts > 0 ? (accuracy >= 80 ? 'var(--ok)' : accuracy >= 60 ? 'var(--warn)' : 'var(--bad)') : 'var(--ink)' }}
+          >
+            {totalAttempts > 0 ? `${accuracy}%` : '—'}
+          </div>
+          <div className="text-[11.5px] mt-1" style={{ color: 'var(--muted)' }}>累计正确率</div>
+        </div>
+        <div>
+          <div className="text-[19px] font-bold tabular-nums leading-none">
+            {masteredS}<span className="text-[12px] font-medium" style={{ color: 'var(--muted)' }}>/{book.sections.length}</span>
+          </div>
+          <div className="text-[11.5px] mt-1" style={{ color: 'var(--muted)' }}>已掌握小节</div>
+        </div>
       </section>
 
-      {/* 9-chapter weight list (open hairline rows) */}
-      <section className="space-y-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-[17px] font-semibold tracking-tight">全书题量权重与进度</h2>
+      {/* Visual chapter cards grid */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[16.5px] font-bold">按章闯关（9 章）</h2>
           <button
             type="button"
             onClick={() => onGoTab('practice')}
-            className="text-[13px] font-medium flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+            className="text-[13px] font-medium flex items-center gap-0.5 cursor-pointer"
             style={{ color: 'var(--accent)' }}
           >
-            章节刷题 <ChevronRight size={15} />
+            全部小节 <ChevronRight size={15} />
           </button>
         </div>
 
-        <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
-          {chapterStats.map((ch) => {
-            const donePct = ch.questionCount > 0 ? Math.round((ch.done / ch.questionCount) * 100) : 0
-            return (
-              <div key={ch.name} className="py-3 space-y-2" style={{ borderColor: 'var(--line)' }}>
-                <div className="flex items-baseline justify-between gap-2 text-[14px]">
-                  <span className="font-medium truncate">{shortChapterTitle(ch.name)}</span>
-                  <span className="shrink-0 tabular-nums text-[12px]" style={{ color: 'var(--muted)' }}>
-                    {ch.questionCount}题（{ch.share}%）· 已做 {donePct}%
-                    {ch.acc !== null && (
-                      <span className="ml-1.5 font-medium" style={{ color: ch.acc >= 80 ? 'var(--ok)' : ch.acc >= 60 ? 'var(--warn)' : 'var(--bad)' }}>
-                        对{ch.acc}%
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <div className="h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--surface-subtle)' }}>
-                  <div className="h-full rounded-full transition-all duration-300" style={{ width: `${donePct}%`, background: 'var(--accent)' }} />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* Top 6 core sections */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Star size={15} style={{ color: 'var(--warn)' }} fill="currentColor" className="shrink-0" />
-            <h2 className="text-[17px] font-semibold tracking-tight truncate">核心高频小节（Top 6）</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => onGoTab('points')}
-            className="text-[13px] font-medium flex items-center gap-0.5 cursor-pointer shrink-0 whitespace-nowrap"
-            style={{ color: 'var(--accent)' }}
-          >
-            全部重点 <ChevronRight size={15} />
-          </button>
-        </div>
-
-        <div className="divide-y" style={{ borderColor: 'var(--line)' }}>
-          {coreSections.map((s) => (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {chapters.map((ch) => (
             <button
-              key={s.id}
+              key={ch.name}
               type="button"
-              onClick={() => onOpenSectionPoints(s.id)}
-              className="w-full py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:opacity-75 transition"
-              style={{ borderColor: 'var(--line)' }}
+              onClick={() => onOpenChapter(ch.sectionIds, shortChapterTitle(ch.name))}
+              className="tile-soft p-4 text-left space-y-2.5 cursor-pointer"
             >
-              <div className="min-w-0">
-                <div className="text-[14.5px] font-medium flex items-center gap-2">
-                  <span className="truncate">{shortSectionTitle(s.title)}</span>
-                  {sectionProgress[`${book.id}::${s.id}`]?.mastered && (
-                    <span className="text-[11.5px] font-medium shrink-0" style={{ color: 'var(--ok)' }}>
-                      已掌握
-                    </span>
-                  )}
-                </div>
-                <div className="text-[12.5px] mt-0.5 truncate tabular-nums" style={{ color: 'var(--muted)' }}>
-                  {shortChapterTitle(s.chapter)} · p.{s.startPage}-{s.endPage} · {s.questionCount}题 · {s.numbers.length}条数字
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[14.5px] font-bold truncate flex items-center gap-1">
+                  {ch.isCore && <Star size={12} style={{ color: 'var(--warn)' }} fill="currentColor" className="shrink-0" />}
+                  <span className="truncate">{shortChapterTitle(ch.name)}</span>
+                </span>
+                <span className="text-[12px] font-semibold tabular-nums shrink-0" style={{ color: ch.pct >= 100 ? 'var(--ok)' : 'var(--accent)' }}>
+                  {ch.pct}%
+                </span>
               </div>
-              <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--muted)' }} />
+              <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-subtle)' }}>
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${ch.pct}%`, background: ch.pct >= 100 ? 'var(--ok-bright)' : 'var(--accent)' }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11.5px] tabular-nums" style={{ color: 'var(--muted)' }}>
+                <span>{ch.done}/{ch.questionCount} 题</span>
+                {ch.wr > 0 ? <span style={{ color: 'var(--bad)' }}>错 {ch.wr}</span> : <span>{ch.sectionIds.length} 节</span>}
+              </div>
             </button>
           ))}
         </div>
