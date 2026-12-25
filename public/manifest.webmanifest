@@ -1,0 +1,16 @@
+{
+  "name": "渠运备考 · 建行等级考试助手",
+  "short_name": "渠运备考",
+  "start_url": "/exam/",
+  "scope": "/exam/",
+  "display": "standalone",
+  "background_color": "#f8f8f5",
+  "theme_color": "#164a8a",
+  "icons": [
+    {
+      "src": "/exam/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

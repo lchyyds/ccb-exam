@@ -1,0 +1,155 @@
+export type QuestionType = 'single' | 'multi' | 'judge' | 'essay'
+
+export interface QuestionOption {
+  key: string
+  text: string
+}
+
+export interface Question {
+  id: string
+  sectionId: string
+  type: QuestionType
+  number: number
+  page: number
+  stem: string
+  options: QuestionOption[]
+  answer: string
+  explanation?: string
+  note?: string
+}
+
+export interface KeyPointGroup {
+  title: string
+  level: 1 | 2 | 3 // 3=必考 2=常考 1=了解
+  points: string[]
+}
+
+export interface NumberCard {
+  item: string
+  value: string
+  note?: string
+}
+
+export interface SectionData {
+  id: string
+  part: string
+  chapter: string
+  title: string
+  startPage: number
+  endPage: number
+  questionCount: number
+  importance: 1 | 2 | 3 // 3=核心必考 2=重点掌握 1=一般了解
+  summary: string
+  keyPoints: KeyPointGroup[]
+  numbers: NumberCard[]
+  pitfalls: string[]
+  predictedQuestions: string[]
+}
+
+export interface ChapterMeta {
+  name: string
+  part: string
+  sectionIds: string[]
+  questionCount: number
+  startPage: number
+  endPage: number
+}
+
+export interface PartMeta {
+  name: string
+  chapters: ChapterMeta[]
+}
+
+export interface BookData {
+  id: string
+  title: string
+  fullTitle: string
+  shortTag: string
+  edition: string
+  totalPages: number
+  updatedAt: string
+  parts: PartMeta[]
+  sections: SectionData[]
+  questions: Question[]
+}
+
+export interface BookMeta {
+  id: string
+  title: string
+  fullTitle: string
+  shortTag: string
+  edition: string
+  totalPages: number
+  partCount: number
+  chapterCount: number
+  sectionCount: number
+  questionCount: number
+  numberCount: number
+  updatedAt: string
+}
+
+export interface UserInfo {
+  id: number
+  username: string
+  displayName: string
+  role: 'admin' | 'user'
+}
+
+export interface QuestionProgress {
+  bookId: string
+  questionId: string
+  sectionId: string
+  attempts: number
+  correctCount: number
+  wrongCount: number
+  streakCorrect: number
+  lastAnswer: string
+  lastCorrect: boolean
+  inWrongbook: boolean
+  favorited: boolean
+  note: string
+  updatedAt: number
+}
+
+export interface SectionProgress {
+  bookId: string
+  sectionId: string
+  mastered: boolean
+  lastReadAt: number | null
+}
+
+export interface StudyEvent {
+  bookId: string
+  day: string
+  count: number
+  correct: number
+}
+
+export interface MockExamRecord {
+  id: number
+  bookId: string
+  title: string
+  total: number
+  correct: number
+  score: number
+  durationSec: number
+  detail: Array<{ qid: string; ans: string; correct: boolean }>
+  createdAt: number
+}
+
+export interface UserPrefs {
+  theme?: 'light' | 'dark' | 'system'
+  fontSize?: 'sm' | 'md' | 'lg'
+  autoNext?: boolean
+  autoRemoveWrongAfter?: number
+  activeBookId?: string
+  showExplainAfterAnswer?: boolean
+}
+
+export interface SyncBundle {
+  progress: Record<string, QuestionProgress>
+  sections: Record<string, SectionProgress>
+  events: StudyEvent[]
+  mocks: MockExamRecord[]
+  prefs: UserPrefs
+}
