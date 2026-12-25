@@ -13,7 +13,7 @@ import type {
   UserInfo,
   UserPrefs,
 } from './types'
-import { shuffle, todayKey } from './utils'
+import { isAiQuestion, shuffle, todayKey } from './utils'
 import {
   addCardXp,
   getCardXp,
@@ -67,6 +67,7 @@ export function App() {
   }
   const [focusSectionId, setFocusSectionId] = useState<string | null>(null)
   const [pointsViewMode, setPointsViewMode] = useState<'swipe' | 'browse'>('swipe')
+  const [practicePool, setPracticePool] = useState<'official' | 'ai'>('official')
   const [memoryInitialTab, setMemoryInitialTab] = useState<MemTab>('numbers')
   const [quiz, setQuiz] = useState<QuizSessionConfig | null>(null)
   const [savedQuiz, setSavedQuiz] = useState<SavedQuizSession | null>(null)
@@ -543,8 +544,14 @@ export function App() {
               setMemoryInitialTab('numbers')
               setTab('memory')
             }}
+            onOpenPredictedPractice={() => {
+              setPracticePool('ai')
+              setTab('practice')
+            }}
             onOpenChapter={(sectionIds, title) => {
-              const qs = book.questions.filter((q) => sectionIds.includes(q.sectionId))
+              const officialPool = book.questions.filter((q) => !isAiQuestion(q))
+              const basePool = officialPool.length > 0 ? officialPool : book.questions
+              const qs = basePool.filter((q) => sectionIds.includes(q.sectionId))
               if (qs.length) setQuiz({ mode: 'practice', title, questions: qs })
             }}
             onGoTab={(t) => {
@@ -558,6 +565,7 @@ export function App() {
             book={book}
             progressMap={progressMap}
             savedQuiz={savedQuiz}
+            initialPool={practicePool}
             onResumeQuiz={handleResumeQuiz}
             onStartQuiz={setQuiz}
           />
@@ -570,9 +578,20 @@ export function App() {
             initialViewMode={pointsViewMode}
             soundOn={soundOn}
             onToggleMastered={handleToggleMastered}
-            onPracticeSection={(sid, title) => {
-              const qs = book.questions.filter((q) => q.sectionId === sid)
-              if (qs.length) setQuiz({ mode: 'practice', title, questions: qs })
+            onPracticeSection={(sid, title, poolMode) => {
+              const allSec = book.questions.filter((q) => q.sectionId === sid)
+              const qs = poolMode === 'ai'
+                ? allSec.filter((q) => isAiQuestion(q))
+                : poolMode === 'official'
+                  ? allSec.filter((q) => !isAiQuestion(q))
+                  : (() => {
+                      const off = allSec.filter((q) => !isAiQuestion(q))
+                      return off.length > 0 ? off : allSec
+                    })()
+              if (qs.length) {
+                const label = poolMode === 'ai' ? `预测 · ${title}` : title
+                setQuiz({ mode: 'practice', title: label, questions: qs })
+              }
             }}
             onCardXp={handleCardXp}
           />

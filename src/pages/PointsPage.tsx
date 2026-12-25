@@ -15,7 +15,7 @@ import {
 import type { BookData, SectionData, SectionProgress } from '../types'
 import { highlightText, splitBiteBullets } from '../highlight'
 import { loadRememberedCards, playFlip, playMastered, saveRememberedCards } from '../feedback'
-import { importanceLabel, shortChapterTitle, shortSectionTitle } from '../utils'
+import { importanceLabel, isAiQuestion, shortChapterTitle, shortSectionTitle } from '../utils'
 
 interface BiteCard {
   id: string
@@ -47,7 +47,7 @@ export function PointsPage({
   initialViewMode?: 'swipe' | 'browse'
   soundOn: boolean
   onToggleMastered: (sectionId: string, mastered: boolean) => void
-  onPracticeSection: (sectionId: string, title: string) => void
+  onPracticeSection: (sectionId: string, title: string, pool?: 'official' | 'ai') => void
   onCardXp: (delta: number) => void
 }) {
   const [view, setView] = useState<'swipe' | 'browse'>(initialViewMode)
@@ -512,13 +512,33 @@ export function PointsPage({
                                     >
                                       <CheckCircle2 size={14} /> {mastered ? '已掌握' : '标为已掌握'}
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => onPracticeSection(s.id, shortSectionTitle(s.title))}
-                                      className="btn-subtle h-9 px-4 text-[13.5px] inline-flex items-center gap-1.5"
-                                    >
-                                      <Play size={13} fill="currentColor" /> 刷 {s.questionCount} 题
-                                    </button>
+                                    {(() => {
+                                      const offCnt = book.questions.filter((q) => q.sectionId === s.id && !isAiQuestion(q)).length
+                                      const aiCnt = book.questions.filter((q) => q.sectionId === s.id && isAiQuestion(q)).length
+                                      return (
+                                        <>
+                                          {offCnt > 0 && (
+                                            <button
+                                              type="button"
+                                              onClick={() => onPracticeSection(s.id, shortSectionTitle(s.title), 'official')}
+                                              className="btn-subtle h-9 px-4 text-[13.5px] inline-flex items-center gap-1.5"
+                                            >
+                                              <Play size={13} fill="currentColor" /> 原题 {offCnt}
+                                            </button>
+                                          )}
+                                          {aiCnt > 0 && (
+                                            <button
+                                              type="button"
+                                              onClick={() => onPracticeSection(s.id, shortSectionTitle(s.title), 'ai')}
+                                              className="btn-subtle h-9 px-4 text-[13.5px] inline-flex items-center gap-1.5"
+                                              style={{ background: 'var(--violet-soft)', color: 'var(--violet)' }}
+                                            >
+                                              <Play size={13} fill="currentColor" /> 预测 {aiCnt}
+                                            </button>
+                                          )}
+                                        </>
+                                      )
+                                    })()}
                                   </div>
 
                                   <div className="space-y-5">

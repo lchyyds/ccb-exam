@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, LogOut, Moon, Sun, Trash2, Upload, UserPlus } from 'lucide-react'
 import { api, ApiError } from '../api'
 import type { BookData, MockExamRecord, Question, QuestionProgress, UserInfo, UserPrefs } from '../types'
-import { formatDateTime, formatDuration, shortSectionTitle, typeLabel } from '../utils'
+import { formatDateTime, formatDuration, isAiQuestion, shortSectionTitle, typeLabel } from '../utils'
 
 export function ProfilePage({
   user,
@@ -156,6 +156,7 @@ export function ProfilePage({
                     className="flex-1 text-left min-w-0 cursor-pointer"
                   >
                     <div className="text-[12px] flex items-center gap-2 mb-1">
+                      {isAiQuestion(q) && <span className="font-bold" style={{ color: 'var(--violet)' }}>预测</span>}
                       <span className="font-medium" style={{ color: 'var(--bad)' }}>{typeLabel(q.type)}</span>
                       <span className="truncate" style={{ color: 'var(--muted)' }}>{sec ? shortSectionTitle(sec.title) : ''}</span>
                       {p && <span className="tabular-nums" style={{ color: 'var(--muted)' }}>错{p.wrongCount}次</span>}
@@ -199,7 +200,10 @@ export function ProfilePage({
                 className="w-full py-4 text-left cursor-pointer hover:opacity-75"
                 style={{ borderColor: 'var(--line)' }}
               >
-                <div className="text-[12px] mb-1 font-medium" style={{ color: 'var(--warn)' }}>{typeLabel(q.type)} · p.{q.page}</div>
+                <div className="text-[12px] mb-1 font-medium flex items-center gap-2" style={{ color: 'var(--warn)' }}>
+                  {isAiQuestion(q) && <span className="font-bold" style={{ color: 'var(--violet)' }}>预测</span>}
+                  <span>{typeLabel(q.type)} · p.{q.page}</span>
+                </div>
                 <p className="text-[14.5px] leading-snug line-clamp-2">{q.stem}</p>
               </button>
             ))}

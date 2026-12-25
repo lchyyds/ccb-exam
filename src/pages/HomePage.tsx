@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import type { BookData, BookMeta, QuestionProgress, SectionProgress, StudyEvent } from '../types'
 import type { SavedQuizSession } from '../feedback'
-import { calcStreak, shortChapterTitle, todayKey } from '../utils'
+import { calcStreak, isAiQuestion, shortChapterTitle, todayKey } from '../utils'
 
 export function HomePage({
   book,
@@ -30,6 +30,7 @@ export function HomePage({
   onStartQuick,
   onOpenPointsSwipe,
   onOpenMemoryNumbers,
+  onOpenPredictedPractice,
   onOpenChapter,
   onGoTab,
 }: {
@@ -47,13 +48,18 @@ export function HomePage({
   onStartQuick: (kind: 'sprint' | 'wrong' | 'mock') => void
   onOpenPointsSwipe: (sectionId?: string) => void
   onOpenMemoryNumbers: () => void
+  onOpenPredictedPractice: () => void
   onOpenChapter: (sectionIds: string[], title: string) => void
   onGoTab: (tab: 'home' | 'practice' | 'points' | 'memory' | 'profile') => void
 }) {
+  const officialQs = book.questions.filter((q) => !isAiQuestion(q))
+  const aiQs = book.questions.filter((q) => isAiQuestion(q))
   const totalQ = book.questions.length
   const totalNumbers = book.sections.reduce((acc, s) => acc + s.numbers.length, 0)
 
   let answeredQ = 0
+  let aiAnsweredQ = 0
+  let officialAnsweredQ = 0
   let correctAttempts = 0
   let totalAttempts = 0
   let wrongCount = 0
@@ -61,7 +67,11 @@ export function HomePage({
   for (const q of book.questions) {
     const p = progressMap[`${book.id}::${q.id}`]
     if (!p) continue
-    if (p.attempts > 0) answeredQ += 1
+    if (p.attempts > 0) {
+      answeredQ += 1
+      if (isAiQuestion(q)) aiAnsweredQ += 1
+      else officialAnsweredQ += 1
+    }
     totalAttempts += p.attempts
     correctAttempts += p.correctCount
     if (p.inWrongbook) wrongCount += 1
@@ -79,10 +89,10 @@ export function HomePage({
 
   const chapters = book.parts.flatMap((part) =>
     part.chapters.map((ch) => {
-      const chQs = book.questions.filter((q) => ch.sectionIds.includes(q.sectionId))
+      const chPool = (officialQs.length > 0 ? officialQs : book.questions).filter((q) => ch.sectionIds.includes(q.sectionId))
       let done = 0
       let wr = 0
-      for (const q of chQs) {
+      for (const q of chPool) {
         const p = progressMap[`${book.id}::${q.id}`]
         if (p?.attempts) done += 1
         if (p?.inWrongbook) wr += 1
@@ -92,7 +102,8 @@ export function HomePage({
         ...ch,
         done,
         wr,
-        pct: ch.questionCount > 0 ? Math.round((done / ch.questionCount) * 100) : 0,
+        displayTotal: chPool.length,
+        pct: chPool.length > 0 ? Math.round((done / chPool.length) * 100) : 0,
         isCore,
       }
     }),
@@ -291,7 +302,9 @@ export function HomePage({
         <div>
           <div className="text-[22px] sm:text-[26px] font-bold tabular-nums leading-none">{overallPct}%</div>
           <div className="type-meta mt-1.5 tabular-nums" style={{ color: 'var(--muted)' }}>
-            已做 {answeredQ}/{totalQ}
+            {officialQs.length > 0 && aiQs.length > 0
+              ? `原题 ${officialAnsweredQ}/${officialQs.length}`
+              : `已做 ${answeredQ}/${totalQ}`}
           </div>
         </div>
         <div>
@@ -310,6 +323,37 @@ export function HomePage({
           <div className="type-meta mt-1.5" style={{ color: 'var(--muted)' }}>已掌握小节</div>
         </div>
       </section>
+
+      {/* 教材预测出题专属入口行（开放式无框设计） */}
+      {aiQs.length > 0 && (
+        <section>
+          <button
+            type="button"
+            onClick={onOpenPredictedPractice}
+            className="w-full py-4 hairline-b flex items-center justify-between gap-4 text-left cursor-pointer hover:opacity-80 transition"
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--violet)' }} />
+                <span className="text-[15.5px] font-bold" style={{ color: 'var(--violet)' }}>
+                  教材预测出题
+                </span>
+                <span className="type-meta tabular-nums" style={{ color: 'var(--muted)' }}>
+                  {aiAnsweredQ}/{aiQs.length} 题
+                </span>
+              </div>
+              <p className="type-meta truncate" style={{ color: 'var(--muted)' }}>
+                {officialQs.length === 0
+                  ? '本教材无课后原题 · 已根据原文独立命题'
+                  : '紧扣原文高频数字与易错陷阱独立命题（后续无题 PDF 通用）'}
+              </p>
+            </div>
+            <span className="text-[13.5px] font-semibold inline-flex items-center gap-0.5 shrink-0" style={{ color: 'var(--violet)' }}>
+              去刷题 <ChevronRight size={15} />
+            </span>
+          </button>
+        </section>
+      )}
 
       {/* 开放式 9 章进度列表（细线分隔，零白框套文字） */}
       <section className="space-y-2">
@@ -352,7 +396,7 @@ export function HomePage({
                 />
               </div>
               <div className="flex items-center justify-between text-[12px] tabular-nums" style={{ color: 'var(--muted)' }}>
-                <span>{ch.done}/{ch.questionCount} 题</span>
+                <span>{ch.done}/{ch.displayTotal} 题</span>
                 {ch.wr > 0 ? <span style={{ color: 'var(--bad)' }}>错 {ch.wr} 题</span> : <span>{ch.sectionIds.length} 节</span>}
               </div>
             </button>

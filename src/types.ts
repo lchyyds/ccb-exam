@@ -14,6 +14,9 @@ export interface RelatedPoint {
 export interface Question {
   id: string
   sectionId: string
+  source?: 'official' | 'ai' // official=教材课后原题；ai=基于PDF原文智能预测命题
+  difficulty?: 1 | 2 | 3 // 1=基础 2=常考 3=易错高难
+  examPointTag?: string // 考点短标（如“大额现金复核起点”）
   type: QuestionType
   number: number
   page: number
@@ -92,6 +95,8 @@ export interface BookMeta {
   chapterCount: number
   sectionCount: number
   questionCount: number
+  officialCount?: number
+  aiCount?: number
   numberCount: number
   updatedAt: string
 }

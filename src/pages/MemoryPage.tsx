@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Eye, EyeOff, Search } from 'lucide-react'
 import type { BookData, Question } from '../types'
 import { highlightText } from '../highlight'
-import { formatAnswer, shortSectionTitle, typeLabel } from '../utils'
+import { formatAnswer, isAiQuestion, shortSectionTitle, typeLabel } from '../utils'
 
 export type MemTab = 'numbers' | 'pitfalls' | 'predicted' | 'search'
 
@@ -265,6 +265,9 @@ export function MemoryPage({
                         style={{ borderColor: 'var(--line)' }}
                       >
                         <div className="flex items-center gap-2 type-meta">
+                          {isAiQuestion(q) && (
+                            <span className="font-bold" style={{ color: 'var(--violet)' }}>预测</span>
+                          )}
                           <span className="font-semibold" style={{ color: 'var(--accent)' }}>{typeLabel(q.type)}</span>
                           <span style={{ color: 'var(--muted)' }}>p.{q.page}</span>
                           <span className="ml-auto font-semibold" style={{ color: 'var(--ok)' }}>答案：{formatAnswer(q, q.answer)}</span>

@@ -22,7 +22,7 @@ import {
 import type { MockExamRecord, Question, QuestionProgress, SectionData } from '../types'
 import { highlightText, splitBiteBullets } from '../highlight'
 import { playCorrect, playFinish, playWrong, type SavedQuizSession } from '../feedback'
-import { checkCorrect, formatAnswer, formatDuration, shortSectionTitle, typeLabel } from '../utils'
+import { checkCorrect, difficultyLabel, formatAnswer, formatDuration, isAiQuestion, shortSectionTitle, typeLabel } from '../utils'
 
 export interface QuizSessionConfig {
   mode: 'practice' | 'exam'
@@ -430,17 +430,33 @@ export function QuizPlayer({
         <div key={q.id} className={`animate-enter ${shake ? 'animate-shake' : ''}`}>
           {/* 极简题型文字行（无矩形胶囊贴纸） */}
           <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 type-meta mb-3.5">
+            {isAiQuestion(q) && (
+              <>
+                <span className="font-bold" style={{ color: 'var(--violet)' }}>
+                  预测出题
+                </span>
+                <span style={{ color: 'var(--line-strong)' }}>·</span>
+              </>
+            )}
             <span
               className="font-bold"
               style={{ color: q.type === 'multi' ? 'var(--warn)' : 'var(--accent)' }}
             >
               {typeLabel(q.type)}
             </span>
+            {q.difficulty && isAiQuestion(q) && (
+              <>
+                <span style={{ color: 'var(--line-strong)' }}>·</span>
+                <span style={{ color: q.difficulty === 3 ? 'var(--bad)' : 'var(--muted)' }}>
+                  {difficultyLabel(q.difficulty)}
+                </span>
+              </>
+            )}
             {section && (
               <>
                 <span style={{ color: 'var(--line-strong)' }}>·</span>
                 <span className="truncate max-w-[200px]" style={{ color: 'var(--muted)' }}>
-                  {shortSectionTitle(section.title)}
+                  {q.examPointTag || shortSectionTitle(section.title)}
                 </span>
               </>
             )}

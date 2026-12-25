@@ -83,3 +83,14 @@ export function shortSectionTitle(title: string): string {
 export function shortChapterTitle(title: string): string {
   return title.replace(/^第[一二三四五六七八九十]+章\s*/, '').trim()
 }
+
+export function isAiQuestion(q: Question): boolean {
+  return q.source === 'ai'
+}
+
+export function difficultyLabel(d?: 1 | 2 | 3): string {
+  if (d === 3) return '易错高难'
+  if (d === 2) return '重点常考'
+  if (d === 1) return '基础概念'
+  return ''
+}

@@ -158,6 +158,9 @@ function loadBookMetaList() {
     try {
       const raw = fs.readFileSync(full)
       const data = JSON.parse(raw.toString('utf8'))
+      const qs = Array.isArray(data.questions) ? data.questions : []
+      const aiCount = qs.filter((q) => q && q.source === 'ai').length
+      const officialCount = qs.length - aiCount
       const meta = {
         id: data.id || id,
         title: data.title || id,
@@ -168,7 +171,9 @@ function loadBookMetaList() {
         partCount: (data.parts || []).length,
         chapterCount: (data.parts || []).reduce((a, p) => a + (p.chapters || []).length, 0),
         sectionCount: (data.sections || []).length,
-        questionCount: (data.questions || []).length,
+        questionCount: qs.length,
+        officialCount,
+        aiCount,
         numberCount: (data.sections || []).reduce((a, s) => a + ((s.numbers || []).length), 0),
         updatedAt: data.updatedAt || stat.mtime.toISOString().slice(0, 10),
       }
@@ -657,11 +662,14 @@ const server = http.createServer(async (req, res) => {
       fs.renameSync(tmp, target)
       bookCache.delete(bookId)
       loadBookMetaList()
+      const aiCount = b.questions.filter((q) => q && q.source === 'ai').length
       return sendJson(res, 200, {
         ok: true,
         id: bookId,
         title: String(b.title || bookId),
         questionCount: b.questions.length,
+        officialCount: b.questions.length - aiCount,
+        aiCount,
       })
     }
 
