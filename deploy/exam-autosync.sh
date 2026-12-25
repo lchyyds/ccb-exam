@@ -81,13 +81,15 @@ rm -rf "$APP_DIR/dist.old"
 if [ "$NEED_RESTART" -eq 1 ]; then
   cp "$REPO_DIR/server/index.mjs" "$APP_DIR/server/index.mjs.new"
   mv "$APP_DIR/server/index.mjs.new" "$APP_DIR/server/index.mjs"
-  systemctl restart ccb-exam
-  sleep 1
-  if curl -fsS --max-time 5 http://127.0.0.1:8790/api/health >/dev/null 2>&1; then
-    log "synced $NEW_SHA (server restarted, health ok)"
-  else
-    log "error: synced $NEW_SHA but health check failed"
-    exit 1
+  if [ -f /etc/systemd/system/ccb-exam.service ]; then
+    systemctl restart ccb-exam
+    sleep 1
+    if curl -fsS --max-time 5 http://127.0.0.1:8790/api/health >/dev/null 2>&1; then
+      log "synced $NEW_SHA (server restarted, health ok)"
+    else
+      log "error: synced $NEW_SHA but health check failed"
+      exit 1
+    fi
   fi
 else
   log "synced $NEW_SHA (static ok)"
