@@ -1,6 +1,7 @@
 import type {
   BookData,
   BookMeta,
+  BookTextData,
   MockExamRecord,
   QuestionProgress,
   SyncBundle,
@@ -51,6 +52,8 @@ export const api = {
 
   listBooks: () => req<{ books: BookMeta[] }>('/content/books'),
   getBook: (bookId: string) => req<BookData>(`/content/book/${encodeURIComponent(bookId)}`),
+  getBookText: (bookId: string) => req<BookTextData>(`/content/book/${encodeURIComponent(bookId)}/text`),
+  bookPageUrl: (bookId: string, page: number) => `${BASE}/content/book/${encodeURIComponent(bookId)}/page/${page}.webp`,
 
   syncAll: (bookId?: string) => req<SyncBundle>(`/sync/all${bookId ? `?bookId=${encodeURIComponent(bookId)}` : ''}`),
   recordAttempt: (payload: {

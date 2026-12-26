@@ -20,9 +20,105 @@ import {
   Zap,
 } from 'lucide-react'
 import type { MockExamRecord, Question, QuestionProgress, SectionData } from '../types'
+import { api } from '../api'
 import { highlightText, splitBiteBullets } from '../highlight'
 import { playCorrect, playFinish, playWrong, type SavedQuizSession } from '../feedback'
 import { checkCorrect, difficultyLabel, formatAnswer, formatDuration, isAiQuestion, shortSectionTitle, typeLabel } from '../utils'
+import type { ReaderLaunchConfig } from './BookReader'
+
+function PageShotPreview({
+  bookId,
+  page,
+  rects,
+  onOpenFull,
+}: {
+  bookId: string
+  page: number
+  rects?: Array<[number, number, number, number]>
+  onOpenFull: () => void
+}) {
+  const [failed, setFailed] = useState(false)
+  const [natH, setNatH] = useState(0)
+  const [boxW, setBoxW] = useState(0)
+  const containerRef = (el: HTMLDivElement | null) => {
+    if (el && el.clientWidth && el.clientWidth !== boxW) setBoxW(el.clientWidth)
+  }
+
+  if (failed) return null
+
+  const hasRects = Boolean(rects && rects.length > 0)
+  // Compute vertical crop centering around the highlighted proof line(s)
+  const viewH = 210
+  let shiftPct = 0
+  if (hasRects && rects) {
+    const minY = Math.min(...rects.map((r) => r[1]))
+    const maxY = Math.max(...rects.map((r) => r[3]))
+    const midY = (minY + maxY) / 2
+    // Image rendered height relative to width (~1.414 A4 ratio if not loaded yet)
+    const renderedH = boxW > 0 && natH > 0 ? natH : Math.max(boxW * 1.414, 500)
+    const targetTop = Math.max(0, Math.min(renderedH - viewH, midY * renderedH - viewH * 0.48))
+    shiftPct = -targetTop
+  }
+
+  return (
+    <div className="space-y-1.5 pt-1">
+      <button
+        type="button"
+        onClick={onOpenFull}
+        className="w-full text-left group cursor-pointer block focus:outline-none"
+      >
+        <div
+          ref={containerRef}
+          className="relative w-full overflow-hidden rounded-xl"
+          style={{
+            maxHeight: hasRects ? `${viewH}px` : '240px',
+            background: '#ffffff',
+            boxShadow: '0 2px 14px -6px rgba(24,24,27,0.16)',
+          }}
+        >
+          <div
+            className="relative w-full"
+            style={{ transform: hasRects ? `translateY(${shiftPct}px)` : undefined }}
+          >
+            <img
+              src={api.bookPageUrl(bookId, page)}
+              alt={`教材第 ${page} 页原文截图`}
+              loading="lazy"
+              onLoad={(e) => setNatH(e.currentTarget.clientHeight)}
+              onError={() => setFailed(true)}
+              className="w-full h-auto block select-none"
+            />
+            {hasRects && rects!.map((r, i) => (
+              <div
+                key={i}
+                className="pointer-events-none absolute rounded-sm"
+                style={{
+                  left: `${r[0] * 100}%`,
+                  top: `${r[1] * 100}%`,
+                  width: `${(r[2] - r[0]) * 100}%`,
+                  height: `${(r[3] - r[1]) * 100}%`,
+                  background: 'rgba(250, 204, 21, 0.36)',
+                  boxShadow: 'inset 0 -1.5px 0 rgba(217, 119, 6, 0.7)',
+                }}
+              />
+            ))}
+          </div>
+          {/* Soft fade hint at bottom to invite tapping fullscreen */}
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-10"
+            style={{ background: 'linear-gradient(transparent, rgba(250,249,246,0.88))' }}
+          />
+          <span
+            className="pointer-events-none absolute right-2.5 bottom-2 text-[11.5px] font-semibold px-2 py-0.5 rounded-full"
+            style={{ background: 'rgba(26,25,23,0.72)', color: '#ffffff' }}
+          >
+            点图放大 · p.{page}
+          </span>
+        </div>
+      </button>
+    </div>
+  )
+}
 
 export interface QuizSessionConfig {
   mode: 'practice' | 'exam'
@@ -40,11 +136,13 @@ export function QuizPlayer({
   sectionMap,
   progressMap,
   bookId,
+  bookHasPages,
   soundOn,
   showExplainAfterAnswer,
   onToggleSound,
   onPersistSession,
   onFinishClearSession,
+  onOpenReader,
   onExit,
   onAnswer,
   onToggleFavorite,
@@ -56,11 +154,13 @@ export function QuizPlayer({
   sectionMap: Map<string, SectionData>
   progressMap: Record<string, QuestionProgress>
   bookId: string
+  bookHasPages?: boolean
   soundOn: boolean
   showExplainAfterAnswer: boolean
   onToggleSound: () => void
   onPersistSession: (s: SavedQuizSession) => void
   onFinishClearSession: () => void
+  onOpenReader?: (cfg: ReaderLaunchConfig) => void
   onExit: () => void
   onAnswer: (q: Question, ans: string, isCorrect: boolean) => void
   onToggleFavorite: (q: Question) => void
@@ -626,17 +726,56 @@ export function QuizPlayer({
                   <p className="read-body" style={{ color: 'var(--ink-secondary)' }}>
                     {highlightText(matchedPoint.quote)}
                   </p>
-                  {section && (
-                    <button
-                      type="button"
-                      onClick={() => setPointsDrawerSec(section)}
-                      className="inline-flex items-center gap-1 text-[13.5px] font-semibold pt-0.5 cursor-pointer hover:opacity-75"
-                      style={{ color: 'var(--accent)' }}
-                    >
-                      速览「{shortSectionTitle(section.title)}」全部重点（不离题）
-                      <ArrowRight size={14} />
-                    </button>
-                  )}
+                  {bookHasPages && onOpenReader && (() => {
+                    const shotPage = matchedPoint.shotPage || matchedPoint.page || q.page
+                    return (
+                      <PageShotPreview
+                        bookId={bookId}
+                        page={shotPage}
+                        rects={matchedPoint.rects}
+                        onOpenFull={() =>
+                          onOpenReader({
+                            page: shotPage,
+                            mode: 'image',
+                            highlightPage: shotPage,
+                            highlightRects: matchedPoint.rects,
+                            returnLabel: `第 ${idx + 1}/${total} 题`,
+                            saveProgress: false,
+                          })
+                        }
+                      />
+                    )
+                  })()}
+                  <div className="flex items-center flex-wrap gap-x-5 gap-y-1.5 pt-1">
+                    {section && (
+                      <button
+                        type="button"
+                        onClick={() => setPointsDrawerSec(section)}
+                        className="inline-flex items-center gap-1 text-[13.5px] font-semibold cursor-pointer hover:opacity-75"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        速览「{shortSectionTitle(section.title)}」全部重点（不离题）
+                        <ArrowRight size={14} />
+                      </button>
+                    )}
+                    {bookHasPages && onOpenReader && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenReader({
+                            page: matchedPoint.shotPage || matchedPoint.page || q.page,
+                            mode: 'text',
+                            returnLabel: `第 ${idx + 1}/${total} 题`,
+                            saveProgress: false,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 text-[13px] font-medium cursor-pointer hover:opacity-75"
+                        style={{ color: 'var(--muted)' }}
+                      >
+                        <BookOpen size={13} /> 手机版重排读原文
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </section>

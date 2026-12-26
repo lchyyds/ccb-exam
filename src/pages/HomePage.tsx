@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ArrowRight,
+  BookOpen,
   ChevronRight,
   Flame,
   Hash,
@@ -24,6 +25,7 @@ export function HomePage({
   savedQuiz,
   dailyGoal,
   cardXpToday,
+  lastReadPage,
   onSelectBook,
   onResumeQuiz,
   onDiscardSavedQuiz,
@@ -31,6 +33,7 @@ export function HomePage({
   onOpenPointsSwipe,
   onOpenMemoryNumbers,
   onOpenPredictedPractice,
+  onOpenReader,
   onOpenChapter,
   onGoTab,
 }: {
@@ -42,6 +45,7 @@ export function HomePage({
   savedQuiz: SavedQuizSession | null
   dailyGoal: number
   cardXpToday: number
+  lastReadPage: number
   onSelectBook: (id: string) => void
   onResumeQuiz: () => void
   onDiscardSavedQuiz: () => void
@@ -49,6 +53,7 @@ export function HomePage({
   onOpenPointsSwipe: (sectionId?: string) => void
   onOpenMemoryNumbers: () => void
   onOpenPredictedPractice: () => void
+  onOpenReader: (page: number) => void
   onOpenChapter: (sectionIds: string[], title: string) => void
   onGoTab: (tab: 'home' | 'practice' | 'points' | 'memory' | 'profile') => void
 }) {
@@ -350,6 +355,33 @@ export function HomePage({
             </div>
             <span className="text-[13.5px] font-semibold inline-flex items-center gap-0.5 shrink-0" style={{ color: 'var(--violet)' }}>
               去刷题 <ChevronRight size={15} />
+            </span>
+          </button>
+        </section>
+      )}
+
+      {/* 手机版读教材原文入口行 */}
+      {(book.hasPages || book.hasText) && (
+        <section>
+          <button
+            type="button"
+            onClick={() => onOpenReader(lastReadPage)}
+            className="w-full py-4 hairline-b flex items-center justify-between gap-4 text-left cursor-pointer hover:opacity-80 transition"
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2">
+                <BookOpen size={15} style={{ color: 'var(--accent)' }} className="shrink-0" />
+                <span className="text-[15.5px] font-bold">读教材原文</span>
+                <span className="type-meta tabular-nums" style={{ color: 'var(--muted)' }}>
+                  {lastReadPage > 1 ? `上次 p.${lastReadPage}` : `共 ${book.totalPages} 页`}
+                </span>
+              </div>
+              <p className="type-meta truncate" style={{ color: 'var(--muted)' }}>
+                手机文字重排 + 原书截图缩放 · 目录直达 38 节
+              </p>
+            </div>
+            <span className="text-[13.5px] font-semibold inline-flex items-center gap-0.5 shrink-0" style={{ color: 'var(--accent)' }}>
+              {lastReadPage > 1 ? '续读' : '打开'} <ChevronRight size={15} />
             </span>
           </button>
         </section>

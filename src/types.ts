@@ -9,6 +9,19 @@ export interface RelatedPoint {
   title: string
   quote: string
   page?: number
+  shotPage?: number
+  rects?: Array<[number, number, number, number]> // [x0, y0, x1, y1] normalized 0..1
+}
+
+export interface BookTextPage {
+  page: number
+  paragraphs: string[]
+}
+
+export interface BookTextData {
+  id: string
+  totalPages: number
+  pages: BookTextPage[]
 }
 
 export interface Question {
@@ -79,6 +92,8 @@ export interface BookData {
   edition: string
   totalPages: number
   updatedAt: string
+  hasPages?: boolean
+  hasText?: boolean
   parts: PartMeta[]
   sections: SectionData[]
   questions: Question[]
@@ -98,6 +113,8 @@ export interface BookMeta {
   officialCount?: number
   aiCount?: number
   numberCount: number
+  hasPages?: boolean
+  hasText?: boolean
   updatedAt: string
 }
 

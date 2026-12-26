@@ -141,6 +141,14 @@ ensureInitialAdmin()
 
 // ───────── 书籍缓存（支持多本教材热加载 + gzip）─────────
 const bookCache = new Map() // bookId -> { mtimeMs, raw, gz, meta }
+const bookTextCache = new Map() // bookId -> { mtimeMs, raw, gz }
+
+function hasBookPages(id) {
+  return fs.existsSync(path.join(BOOKS_DIR, id, 'pages', '001.webp'))
+}
+function hasBookText(id) {
+  return fs.existsSync(path.join(BOOKS_DIR, id, 'text.json'))
+}
 
 function loadBookMetaList() {
   if (!fs.existsSync(BOOKS_DIR)) return []
@@ -175,6 +183,8 @@ function loadBookMetaList() {
         officialCount,
         aiCount,
         numberCount: (data.sections || []).reduce((a, s) => a + ((s.numbers || []).length), 0),
+        hasPages: hasBookPages(data.id || id),
+        hasText: hasBookText(data.id || id),
         updatedAt: data.updatedAt || stat.mtime.toISOString().slice(0, 10),
       }
       const gz = zlib.gzipSync(raw, { level: 6 })
@@ -439,6 +449,67 @@ const server = http.createServer(async (req, res) => {
     // ─── Auth-protected textbook content ───
     if (p === '/api/content/books' && req.method === 'GET') {
       return sendJson(res, 200, { books: loadBookMetaList() })
+    }
+
+    const pageMatch = p.match(/^\/api\/content\/book\/([a-zA-Z0-9_-]{1,64})\/page\/(\d{1,4})\.webp$/)
+    if (pageMatch && req.method === 'GET') {
+      const bookId = pageMatch[1]
+      const pageNum = Number(pageMatch[2])
+      if (!Number.isInteger(pageNum) || pageNum < 1 || pageNum > 2000) {
+        return sendJson(res, 400, { error: '无效的页码' })
+      }
+      const fname = `${String(pageNum).padStart(3, '0')}.webp`
+      const imgPath = path.join(BOOKS_DIR, bookId, 'pages', fname)
+      const resolved = path.resolve(imgPath)
+      if (!resolved.startsWith(path.resolve(BOOKS_DIR) + path.sep) || !fs.existsSync(resolved)) {
+        return sendJson(res, 404, { error: '未找到该页教材截图' })
+      }
+      const stat = fs.statSync(resolved)
+      const etag = `"p-${bookId}-${pageNum}-${Math.floor(stat.mtimeMs)}-${stat.size}"`
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, max-age=604800' })
+        return res.end()
+      }
+      const buf = fs.readFileSync(resolved)
+      res.writeHead(200, {
+        'Content-Type': 'image/webp',
+        'Content-Length': buf.length,
+        'Cache-Control': 'private, max-age=604800',
+        ETag: etag,
+        'X-Content-Type-Options': 'nosniff',
+      })
+      return res.end(buf)
+    }
+
+    const textMatch = p.match(/^\/api\/content\/book\/([a-zA-Z0-9_-]{1,64})\/text$/)
+    if (textMatch && req.method === 'GET') {
+      const bookId = textMatch[1]
+      const textPath = path.join(BOOKS_DIR, bookId, 'text.json')
+      const resolved = path.resolve(textPath)
+      if (!resolved.startsWith(path.resolve(BOOKS_DIR) + path.sep) || !fs.existsSync(resolved)) {
+        return sendJson(res, 404, { error: '暂无该教材的重排原文' })
+      }
+      const stat = fs.statSync(resolved)
+      let cached = bookTextCache.get(bookId)
+      if (!cached || cached.mtimeMs !== stat.mtimeMs) {
+        const raw = fs.readFileSync(resolved)
+        const gz = zlib.gzipSync(raw, { level: 6 })
+        cached = { mtimeMs: stat.mtimeMs, raw, gz }
+        bookTextCache.set(bookId, cached)
+      }
+      const acceptEnc = String(req.headers['accept-encoding'] || '')
+      const headers = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'private, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+      }
+      if (acceptEnc.includes('gzip')) {
+        headers['Content-Encoding'] = 'gzip'
+        res.writeHead(200, headers)
+        return res.end(cached.gz)
+      }
+      res.writeHead(200, headers)
+      return res.end(cached.raw)
     }
 
     if (p.startsWith('/api/content/book/') && req.method === 'GET') {

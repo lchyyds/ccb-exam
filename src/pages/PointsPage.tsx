@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -39,6 +40,7 @@ export function PointsPage({
   soundOn,
   onToggleMastered,
   onPracticeSection,
+  onOpenReader,
   onCardXp,
 }: {
   book: BookData
@@ -48,6 +50,7 @@ export function PointsPage({
   soundOn: boolean
   onToggleMastered: (sectionId: string, mastered: boolean) => void
   onPracticeSection: (sectionId: string, title: string, pool?: 'official' | 'ai') => void
+  onOpenReader?: (page: number) => void
   onCardXp: (delta: number) => void
 }) {
   const [view, setView] = useState<'swipe' | 'browse'>(initialViewMode)
@@ -385,7 +388,18 @@ export function PointsPage({
 
                 {/* 页脚来源与直达刷题 */}
                 <div className="flex items-center justify-between gap-2 type-meta" style={{ color: 'var(--muted)' }}>
-                  <span className="truncate">{card.chapterTitle} · {card.pageRange}</span>
+                  {onOpenReader && (book.hasPages || book.hasText) ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenReader(book.sections.find((sec) => sec.id === card.sectionId)?.startPage || 1)}
+                      className="truncate inline-flex items-center gap-1 cursor-pointer hover:opacity-75"
+                      style={{ color: 'var(--muted)' }}
+                    >
+                      <BookOpen size={12} /> {card.chapterTitle} · {card.pageRange}
+                    </button>
+                  ) : (
+                    <span className="truncate">{card.chapterTitle} · {card.pageRange}</span>
+                  )}
                   <button
                     type="button"
                     onClick={() => onPracticeSection(card.sectionId, card.sectionTitle)}
@@ -534,6 +548,15 @@ export function PointsPage({
                                               style={{ background: 'var(--violet-soft)', color: 'var(--violet)' }}
                                             >
                                               <Play size={13} fill="currentColor" /> 预测 {aiCnt}
+                                            </button>
+                                          )}
+                                          {onOpenReader && (book.hasPages || book.hasText) && (
+                                            <button
+                                              type="button"
+                                              onClick={() => onOpenReader(s.startPage)}
+                                              className="btn-subtle h-9 px-4 text-[13.5px] inline-flex items-center gap-1.5"
+                                            >
+                                              <BookOpen size={13.5} /> 读原文
                                             </button>
                                           )}
                                         </>

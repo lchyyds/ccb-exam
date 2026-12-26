@@ -27,6 +27,7 @@ import {
 } from './feedback'
 import { LoginView } from './components/LoginView'
 import { QuizPlayer, type QuizSessionConfig } from './components/QuizPlayer'
+import { BookReader, loadLastReadPage, type ReaderLaunchConfig } from './components/BookReader'
 import { HomePage } from './pages/HomePage'
 import { PracticePage } from './pages/PracticePage'
 import { PointsPage } from './pages/PointsPage'
@@ -70,6 +71,8 @@ export function App() {
   const [practicePool, setPracticePool] = useState<'official' | 'ai'>('official')
   const [memoryInitialTab, setMemoryInitialTab] = useState<MemTab>('numbers')
   const [quiz, setQuiz] = useState<QuizSessionConfig | null>(null)
+  const [reader, setReader] = useState<ReaderLaunchConfig | null>(null)
+  const [lastReadPage, setLastReadPage] = useState(1)
   const [savedQuiz, setSavedQuiz] = useState<SavedQuizSession | null>(null)
   const [soundOn, setSoundOn] = useState<boolean>(getSoundEnabled)
   const [dailyGoal, setDailyGoalState] = useState<number>(getDailyGoal)
@@ -111,6 +114,7 @@ export function App() {
         const bData = await api.getBook(targetId)
         setBook(bData)
         setSavedQuiz(loadActiveQuiz(bData.id))
+        setLastReadPage(loadLastReadPage(bData.id))
       }
     } catch (e) {
       setLoadErr(e instanceof ApiError ? e.message : '加载教材失败，请检查网络连接')
@@ -217,6 +221,7 @@ export function App() {
     setBook(bData)
     setFocusSectionId(null)
     setSavedQuiz(loadActiveQuiz(bData.id))
+    setLastReadPage(loadLastReadPage(bData.id))
     handleUpdatePrefs({ activeBookId: id })
   }
 
@@ -446,23 +451,37 @@ export function App() {
 
   if (quiz) {
     return (
-      <QuizPlayer
-        config={quiz}
-        sectionMap={sectionMap}
-        progressMap={progressMap}
-        bookId={book.id}
-        soundOn={soundOn}
-        showExplainAfterAnswer={prefs.showExplainAfterAnswer ?? true}
-        onToggleSound={handleToggleSound}
-        onPersistSession={handlePersistSession}
-        onFinishClearSession={handleFinishClearSession}
-        onExit={() => setQuiz(null)}
-        onAnswer={handleAnswer}
-        onToggleFavorite={handleToggleFavorite}
-        onSaveNote={handleSaveNote}
-        onSubmitExam={handleSubmitExam}
-        onRetryWrongs={(wrongs) => setQuiz({ mode: 'practice', title: '错题消灭战', questions: wrongs })}
-      />
+      <>
+        <QuizPlayer
+          config={quiz}
+          sectionMap={sectionMap}
+          progressMap={progressMap}
+          bookId={book.id}
+          bookHasPages={Boolean(book.hasPages || book.hasText)}
+          soundOn={soundOn}
+          showExplainAfterAnswer={prefs.showExplainAfterAnswer ?? true}
+          onToggleSound={handleToggleSound}
+          onPersistSession={handlePersistSession}
+          onFinishClearSession={handleFinishClearSession}
+          onOpenReader={(cfg) => setReader(cfg)}
+          onExit={() => setQuiz(null)}
+          onAnswer={handleAnswer}
+          onToggleFavorite={handleToggleFavorite}
+          onSaveNote={handleSaveNote}
+          onSubmitExam={handleSubmitExam}
+          onRetryWrongs={(wrongs) => setQuiz({ mode: 'practice', title: '错题消灭战', questions: wrongs })}
+        />
+        {reader && (
+          <BookReader
+            book={book}
+            config={reader}
+            onClose={() => {
+              setReader(null)
+              setLastReadPage(loadLastReadPage(book.id))
+            }}
+          />
+        )}
+      </>
     )
   }
 
@@ -531,6 +550,7 @@ export function App() {
             savedQuiz={savedQuiz}
             dailyGoal={dailyGoal}
             cardXpToday={cardXpToday}
+            lastReadPage={lastReadPage}
             onSelectBook={handleSelectBook}
             onResumeQuiz={handleResumeQuiz}
             onDiscardSavedQuiz={handleDiscardSavedQuiz}
@@ -548,6 +568,7 @@ export function App() {
               setPracticePool('ai')
               setTab('practice')
             }}
+            onOpenReader={(pg) => setReader({ page: pg, mode: 'text', saveProgress: true })}
             onOpenChapter={(sectionIds, title) => {
               const officialPool = book.questions.filter((q) => !isAiQuestion(q))
               const basePool = officialPool.length > 0 ? officialPool : book.questions
@@ -594,6 +615,7 @@ export function App() {
               }
             }}
             onCardXp={handleCardXp}
+            onOpenReader={(pg) => setReader({ page: pg, mode: 'text', saveProgress: true })}
           />
         )}
         {tab === 'memory' && (
@@ -649,6 +671,17 @@ export function App() {
           })}
         </div>
       </nav>
+
+      {reader && (
+        <BookReader
+          book={book}
+          config={reader}
+          onClose={() => {
+            setReader(null)
+            setLastReadPage(loadLastReadPage(book.id))
+          }}
+        />
+      )}
     </div>
   )
 }
